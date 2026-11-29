@@ -7,9 +7,9 @@ import { cleanLegacyTimelinessSuffix, safeName } from '../fileRules.js'
 import { resolveUploadPath } from '../storage/paths.js'
 import { streamZip, writeZipFile } from './zipStream.js'
 import { fail } from '../../business/access.js'
-import { submissionAccess } from '../../business/submission/submissionQueries.js'
-import { formatRequiredAnswerText } from '../../business/submission/requiredAnswers.js'
-import { submissionTables } from '../../business/submission/submissionTables.js'
+import { submissionAccess } from '../../business/submissions/submissionQueries.js'
+import { formatRequiredAnswerText } from '../../business/submissions/requiredAnswers.js'
+import { submissionTables } from '../../business/submissions/submissionTables.js'
 import { placeholders } from '../../../database/sql.js'
 
 function histories({ assignmentId, submissionId, group }) {

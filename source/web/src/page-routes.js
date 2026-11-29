@@ -1,15 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import LoginView from './modules/auth/LoginView.vue'
+import LoginView from './modules/identity/LoginView.vue'
 import { readSession } from './shared/base/session/userSession.js'
 
 const routes = [
   { path: '/', redirect: '/login' },
   { path: '/login', component: LoginView, meta: { public: true } },
-  { path: '/password', component: () => import('./modules/auth/ChangePasswordView.vue') },
-  { path: '/help', component: () => import('./modules/help/HelpView.vue'), meta: { public: true } },
+  { path: '/password', component: () => import('./modules/identity/ChangePasswordView.vue') },
+  { path: '/help', component: () => import('./help/HelpView.vue'), meta: { public: true } },
   {
     path: '/teacher/courses',
-    component: () => import('./modules/course/TchCourses.vue'),
+    component: () => import('./modules/courses/TchCourses.vue'),
     meta: { role: 'teacher' },
   },
   {
@@ -29,7 +29,7 @@ const routes = [
   },
   {
     path: '/student/courses',
-    component: () => import('./modules/course/StuCourses.vue'),
+    component: () => import('./modules/courses/StuCourses.vue'),
     meta: { role: 'student' },
   },
   {
@@ -39,7 +39,7 @@ const routes = [
   },
   {
     path: '/student/assignments/:id',
-    component: () => import('./modules/submission/StudentSubmit.vue'),
+    component: () => import('./modules/submissions/StudentSubmit.vue'),
     meta: { role: 'student' },
   },
 ]

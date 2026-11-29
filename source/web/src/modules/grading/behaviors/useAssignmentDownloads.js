@@ -1,4 +1,4 @@
-import { buildFileDownload } from '../../../shared/business/submission/fileDownload.js'
+import { buildFileDownload } from '../../../shared/business/submissions/fileDownload.js'
 import { useDownload } from '../../../shared/files/download/useDownload.js'
 
 export function useAssignmentDownloads(route, assignment) {

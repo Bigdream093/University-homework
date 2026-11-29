@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import SubmissionThumbnail from './SubmissionThumbnail.vue'
-import { displayFileName, sourceFilesOf } from '../../../shared/business/submission/files.js'
+import { displayFileName, sourceFilesOf } from '../../../shared/business/submissions/files.js'
 const props = defineProps({
   rows: { type: Array, required: true },
   assignment: { type: Object, required: true },

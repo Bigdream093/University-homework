@@ -5,7 +5,7 @@ import CourseGradeTable from './CourseGradeTable.vue'
 import CourseGradeSettings from './CourseGradeSettings.vue'
 import DownloadTaskPanel from '../../../shared/files/download/DownloadTaskPanel.vue'
 import { useDownload } from '../../../shared/files/download/useDownload.js'
-import { buildFileDownload } from '../../../shared/business/submission/fileDownload.js'
+import { buildFileDownload } from '../../../shared/business/submissions/fileDownload.js'
 import { useCourseSummary } from '../behaviors/useCourseSummary.js'
 import { useSummaryWorkspace } from '../behaviors/useSummaryWorkspace.js'
 const props = defineProps({

@@ -2,7 +2,7 @@ import { db } from '../../database/db.js'
 import { richTextValue } from '../base/content.js'
 import { LIMITS } from '../base/limits.js'
 import { httpError } from '../base/httpError.js'
-import { canSubmitAssignment } from './submission/submitPermissions.js'
+import { canSubmitAssignment } from './submissions/submitPermissions.js'
 
 export function fail(status, message) {
   throw httpError(status, message)

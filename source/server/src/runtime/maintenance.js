@@ -6,7 +6,7 @@ import {
   purgeExpiredQuarantine,
   pruneOperationalRecords,
 } from '../shared/files/storage/service.js'
-import { publishDueNotices } from '../modules/notice/service.js'
+import { publishDueNotices } from '../modules/notices/service.js'
 import { purgeUploadSessions, recoverUploadSessions } from '../shared/files/upload/uploadSessions.js'
 
 export function recoverApplicationState() {

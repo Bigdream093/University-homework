@@ -1,6 +1,6 @@
 import { db } from '../../database/db.js'
 import { fail, idValue, requireRole, textValue } from '../../shared/business/access.js'
-import { submissionAccess } from '../../shared/business/submission/submissionQueries.js'
+import { submissionAccess } from '../../shared/business/submissions/submissionQueries.js'
 import { LIMITS } from '../../shared/base/limits.js'
 import { parseGradeScore } from '../../shared/business/gradeRules.js'
 import { nowText } from '../../shared/base/time.js'

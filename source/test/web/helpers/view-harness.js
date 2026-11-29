@@ -9,7 +9,7 @@ import {
   requiredQuestions,
   requiredAnswerValues,
   questionDefinitionError,
-} from '../../../server/src/shared/business/submission/requiredAnswers.js'
+} from '../../../server/src/shared/business/submissions/requiredAnswers.js'
 import {
   previewGradeSettings,
   computeScores,

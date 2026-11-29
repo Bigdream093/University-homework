@@ -7,7 +7,7 @@ import {
   listAbsenceMarks,
   listAssignmentRows,
   listStudentRows,
-} from '../../shared/business/submission/submissionQueries.js'
+} from '../../shared/business/submissions/submissionQueries.js'
 import { LIMITS, boundedInt } from '../../shared/base/limits.js'
 import { mergeAbsenceMarks, summarizeRows } from './stats.js'
 import { applyReview, batchErrorText, parseTarget } from './gradingService.js'

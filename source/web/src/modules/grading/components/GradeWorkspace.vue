@@ -9,7 +9,7 @@ import RequiredAnswerContent from '../../../shared/ui/content/RequiredAnswerCont
 import {
   displayFileName as displayFileNameOf,
   sourceFilesOf,
-} from '../../../shared/business/submission/files.js'
+} from '../../../shared/business/submissions/files.js'
 import { readSession } from '../../../shared/base/session/userSession.js'
 import { readDraftJson, writeDraftText } from '../../../shared/base/draft/draftStorage.js'
 
