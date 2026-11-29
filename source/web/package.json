@@ -4,7 +4,7 @@
   "type": "module",
   "prettier": "./config/.prettierrc.json",
   "scripts": {
-    "test": "node --test ../test/web/*.test.js",
+    "test": "node --test \"../test/web/**/*.test.js\"",
     "dev": "vite --config config/vite.config.js --host 0.0.0.0",
     "build": "vite build --config config/vite.config.js",
     "preview": "vite preview --config config/vite.config.js",
