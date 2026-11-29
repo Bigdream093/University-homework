@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "version": "1.8.6",
+  "framework": "Tauri 2",
+  "validated_at": "2026-10-22T14:20:27.731Z",
+  "artifacts": {
+    "teacher": {
+      "path": "desktop/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe",
+      "bytes": 3693237,
+      "sha256": "5245d408707dbd1afcd159a782efa1e3d6d510dd0bcf0a7ff8aa47d0044a13e0",
+      "previous_bytes": 102500863,
+      "previous_sha256": "9032af8216e525145ecb19c52baea91cbc2a09835634aac6897ff97b9c66084e",
+      "native_smoke": {
+        "role": "teacher",
+        "version": "1.8.6",
+        "earlyBridge": true,
+        "setup": true,
+        "credentials": true,
+        "pauseResume": true,
+        "byteIntegrity": true,
+        "cancelPaused": true,
+        "roleGate": true,
+        "downloadsBytes": 524288
+      },
+      "updater_signature": "passed",
+      "tampered_artifact_rejected": true,
+      "wrong_version_rejected": true
+    },
+    "student": {
+      "path": "desktop/student/win-x64/墨痕学生端-Setup-1.8.6.exe",
+      "bytes": 3690434,
+      "sha256": "9e534fc8cbf726e7e6f2006e04bc63bf76466809ec57739417a738065c472b53",
+      "previous_bytes": 102502764,
+      "previous_sha256": "e51f5dda4cac28ce88677623418d8ca6ed07dbabb071471f98231c31d42894bd",
+      "native_smoke": {
+        "role": "student",
+        "version": "1.8.6",
+        "earlyBridge": true,
+        "setup": true,
+        "credentials": true,
+        "pauseResume": true,
+        "byteIntegrity": true,
+        "cancelPaused": true,
+        "roleGate": true,
+        "downloadsBytes": 524288
+      },
+      "updater_signature": "passed",
+      "tampered_artifact_rejected": true,
+      "wrong_version_rejected": true
+    }
+  },
+  "checks": {
+    "rust_unit_tests": {
+      "passed": 3,
+      "total": 3
+    },
+    "frontend_tests": {
+      "passed": 146,
+      "total": 146
+    },
+    "frontend_static": "passed",
+    "release_tools": {
+      "passed": 2,
+      "total": 2
+    },
+    "updater_signatures": "passed",
+    "tampered_artifact_rejected": true,
+    "wrong_version_rejected": true
+  },
+  "installation": {
+    "fresh_install": "not-tested",
+    "electron_in_place_upgrade": "not-supported; uninstall Electron and install Tauri manually",
+    "tauri_update_install": "not-tested"
+  },
+  "automation_note": "Earlier WebView2 CDP target disconnections occurred while the native process remained alive; both final role builds passed native checks, and the final student build passed two consecutive reruns.",
+  "preserved_service_artifacts": [
+    {
+      "path": "nginx-mohen-1.8.6-linux-amd64.tar.gz",
+      "bytes": 4903473,
+      "sha256": "b810547f417cc5d8c7057dd6020f9cfdb4a441c68fe22e0295768a41fbe4297e"
+    },
+    {
+      "path": "university-homework-1.8.6-linux-amd64.tar.gz",
+      "bytes": 76945022,
+      "sha256": "5b4aa52a98e7d6554cb105e6e7998641e66e5eb437eccbf3b392ba50fc537077"
+    }
+  ]
+}

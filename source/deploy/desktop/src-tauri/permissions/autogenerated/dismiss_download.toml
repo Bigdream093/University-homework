@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dismiss-download"
+description = "Enables the dismiss_download command without any pre-configured scope."
+commands.allow = ["dismiss_download"]
+
+[[permission]]
+identifier = "deny-dismiss-download"
+description = "Denies the dismiss_download command without any pre-configured scope."
+commands.deny = ["dismiss_download"]

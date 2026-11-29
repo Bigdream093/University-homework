@@ -1,0 +1,109 @@
+import { Router } from 'express'
+import jwt from 'jsonwebtoken'
+import { config } from '../../../config.js'
+import { db } from '../../../database/db.js'
+import { auth } from '../../base/requireAuth.js'
+import { httpError } from '../../base/httpError.js'
+import { fail, idValue } from '../../business/access.js'
+import { materialAccess } from '../../business/material/service.js'
+import { serveMaterialFile } from '../../business/material/files.js'
+import { sendAssignmentZip, sendSubmissionZip } from './packageService.js'
+import { serveSubmissionFile } from '../../business/submission/submissionFiles.js'
+import { submissionAccess } from '../../business/submission/submissionQueries.js'
+import { ticketUser } from '../../base/ticketUser.js'
+
+const router = Router()
+const kinds = new Set([
+  'material',
+  'submission-file',
+  'submission-package',
+  'assignment-package',
+])
+
+function descriptor(body = {}) {
+  const kind = String(body.kind || '')
+  if (!kinds.has(kind)) fail(400, '下载类型无效')
+  return {
+    kind,
+    id: idValue(body.id),
+    group: Boolean(body.group),
+    historyId:
+      body.historyId === undefined || body.historyId === null ? null : idValue(body.historyId),
+  }
+}
+
+function checkDownloadAccess(item, user) {
+  if (item.kind === 'material') {
+    materialAccess(item.id, user)
+    return
+  }
+  if (item.kind === 'submission-file') {
+    const context = submissionAccess(item.id, user, item.group)
+    if (item.historyId !== null) {
+      const found = db
+        .prepare(
+          `SELECT 1 FROM ${context.history} WHERE id=? AND ${context.foreign}=? AND file_state IN ('available','online')`,
+        )
+        .get(item.historyId, context.row.id)
+      if (!found) fail(404, '原文件已替换或不可用')
+    }
+    return
+  }
+  if (user.role !== 'teacher') fail(403, '仅教师可下载')
+  if (item.kind === 'submission-package') {
+    submissionAccess(item.id, user, item.group)
+    return
+  }
+  const assignment = db
+    .prepare(
+      'SELECT 1 FROM assignments a JOIN courses c ON c.id=a.course_id WHERE a.id=? AND c.teacher_id=?',
+    )
+    .get(item.id, user.id)
+  if (!assignment) fail(404, '作业不存在')
+}
+
+router.post('/downloads/ticket', auth, (req, res) => {
+  const item = descriptor(req.body)
+  checkDownloadAccess(item, req.user)
+  const ticket = jwt.sign(
+    {
+      purpose: 'file-download',
+      userId: req.user.id,
+      authVersion: Number(req.user.auth_version || 0),
+      item,
+    },
+    config.jwtSecret,
+    { expiresIn: '5m' },
+  )
+  res.json({ url: `/api/download-files/${ticket}` })
+})
+
+router.get('/download-files/:ticket', async (req, res, next) => {
+  try {
+    const payload = jwt.verify(req.params.ticket, config.jwtSecret)
+    if (payload.purpose !== 'file-download') fail(401, '下载凭证无效')
+    const user = ticketUser(payload.userId, payload.authVersion, '下载凭证已失效，请重新下载')
+    const item = descriptor(payload.item)
+    checkDownloadAccess(item, user)
+    if (item.kind === 'material') return serveMaterialFile(item.id, user, res, req, next)
+    if (item.kind === 'submission-file')
+      return serveSubmissionFile({
+        submissionId: item.id,
+        historyId: item.historyId,
+        group: item.group,
+        user,
+        res,
+        next,
+      })
+    if (item.kind === 'submission-package')
+      return await sendSubmissionZip(item.id, user, item.group, res)
+    return await sendAssignmentZip(item.id, user.id, res)
+  } catch (error) {
+    if (error.status) next(error)
+    else if (['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(error.name))
+      next(httpError(401, '下载凭证已失效，请重新下载'))
+    else next(error)
+  }
+})
+
+export default router

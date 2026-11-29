@@ -1,0 +1,10 @@
+{
+  "version": "1.8.6",
+  "notes": "Tauri 客户端。请先卸载 Electron 版再安装；首次切换桌面框架需手动安装。",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTFBZRFhuSXVVTmRHNE5ySVVmTU9zdGwxNG9wemtRMTZOWTRqZTJqeEZUUUN6aUM3VEx6NWVuaUw2TyttTHFoRmFwNzJPUkE3S2tscjFMejlRZHAzU2l6YnlLcHVVc2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkyNjc4NDczCWZpbGU65aKo55eV5a2m55Sf56uvXzEuOC42X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjguNgpXNitWeVZoVE00WnF6bGFZK01ZV2F0TE9pUWNnOGUvLzU5cUhYaVVWbVRCQng4VjMyZ29ZUklPODBNTDEyRktpb011b0w3NUhzYlh4Mkg1VWpueFNCdz09Cg==",
+      "url": "http://nas.local:34567/update/student/win-x64/%E5%A2%A8%E7%97%95%E5%AD%A6%E7%94%9F%E7%AB%AF-Setup-1.8.6.exe"
+    }
+  }
+}

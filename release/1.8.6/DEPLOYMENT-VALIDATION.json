@@ -1,0 +1,48 @@
+{
+  "testedAt": "2026-10-22T06:42:47.023Z",
+  "environment": "isolated local Docker linux/amd64",
+  "nasModified": false,
+  "productionDataUsed": false,
+  "passed": [
+    "compose_start_and_nginx_config",
+    "backend_health_1.8.6",
+    "business_page_and_CSP_proxied",
+    "teacher_manifest_range_and_complete_download_hash",
+    "student_manifest_range_and_complete_download_hash",
+    "mac_update_not_built_returns_404",
+    "missing_404_directory_listing_and_writes_denied",
+    "nginx_https_self_signed_certificate_probe",
+    "student_teacher_windows_per_user_install_launch_uninstall"
+  ],
+  "notTested": [
+    "NAS live deployment",
+    "real PowerPoint clipboard on Windows",
+    "Windows installed A-to-B upgrade",
+    "Mac installed launch/update on hardware",
+    "10GB concurrent upload"
+  ],
+  "tlsProbe": {
+    "image": "nginx:mohen-1.8.6",
+    "certificate": "temporary self-signed certificate",
+    "configTest": "passed",
+    "request": "https://127.0.0.1:<ephemeral-port>/tls-check",
+    "response": "tls-ok",
+    "realNasCertificateTested": false
+  },
+  "desktopInstallSmoke": {
+    "mode": "fresh per-user install in a temporary directory",
+    "student": "install, launch, and silent uninstall passed",
+    "teacher": "install, launch, and silent uninstall passed",
+    "existingSystemWideInstallModified": false,
+    "loginAgainstProductionNas": false
+  },
+  "alpineRuntime": {
+    "testedAt": "2026-10-22T07:55:18.870Z",
+    "status": "passed",
+    "imageId": "sha256:902c5c7d9ec84a3ac4f83b857e788ece66a415478c88cefb8251549d68f4125e",
+    "evidence": "ALPINE-VALIDATION.json",
+    "backendTestsPassed": 118,
+    "browserTestsPassed": 22,
+    "archiveLoad": "passed"
+  }
+}

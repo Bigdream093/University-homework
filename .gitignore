@@ -1,0 +1,30 @@
+# 依赖
+node_modules/
+
+# 构建产物
+source/web/dist/
+source/web/dist-*/
+
+# 交付二进制（保留 release 下的清单、说明与配置文本）
+release/**/*.tar.gz
+release/**/*.zip
+release/**/*.exe
+release/**/*.msi
+release/**/*.sig
+release/**/desktop/**
+
+# 运行数据与私有配置
+data/
+uploads/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# 本地备份与工作区工具数据
+.backup/
+.workbuddy/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>墨痕服务器设置</title>
+    <style>
+      :root { font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif; color: #183b36; background: #edf4f1; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: radial-gradient(circle at 15% 10%, #fff 0, #f5f8f5 35%, #e8f1ed 100%); }
+      main { width: 100%; height: 100%; padding: 42px 52px; background: rgba(255,255,255,.88); }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .mark { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: #15554e; color: white; font: 24px SimSun,serif; }
+      strong,small { display: block; } small { margin-top: 3px; color: #76918c; }
+      h1 { margin: 35px 0 10px; font: 30px 'Songti SC',SimSun,serif; }
+      p { line-height: 1.75; color: #607b76; } label { display: block; font-weight: 700; margin: 20px 0 9px; }
+      input { width: 100%; height: 48px; border: 1px solid #b8cbc7; border-radius: 11px; padding: 0 14px; font-size: 15px; outline: none; }
+      input:focus { border-color: #27766d; box-shadow: 0 0 0 3px #27766d1f; }
+      .hint { font-size: 12px; color: #78908b; margin: 9px 0; }
+      #status { min-height: 42px; margin: 13px 0 10px; padding: 10px 12px; border-radius: 9px; font-size: 13px; color: #37637a; }
+      #status.error { color: #a44439; background: #fceceb; } #status.success { color: #247047; background: #e8f5ed; }
+      .actions { display: flex; justify-content: flex-end; gap: 10px; }
+      button { height: 42px; padding: 0 20px; border: 0; border-radius: 10px; font-weight: 700; cursor: pointer; }
+      button:disabled { cursor: wait; opacity: .65; } #test { color: #315f59; background: #e7efed; }
+      #save { color: white; background: #15554e; box-shadow: 0 8px 18px #15554e2e; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand"><div class="mark" id="role-mark">墨</div><div><strong id="product-name">墨痕桌面端</strong><small id="version">版本 1.8.6</small></div></div>
+      <h1>连接作业管理服务器</h1>
+      <p>首次启动需要填写 NAS 上的墨痕地址。保存以后会自动连接，修改地址也不需要重新安装。</p>
+      <label for="server-url">服务器地址</label>
+      <input id="server-url" type="text" spellcheck="false" placeholder="例如：http://192.168.1.50:34567" />
+      <p class="hint">局域网使用 NAS IP；配置公网 HTTPS 后可填写 https://你的域名。</p>
+      <div id="status" aria-live="polite"></div>
+      <div class="actions"><button id="test" type="button">测试连接</button><button id="save" type="button">保存并进入</button></div>
+    </main>
+    <script>
+      const invoke = window.__TAURI__.core.invoke
+      const input = document.querySelector('#server-url')
+      const status = document.querySelector('#status')
+      const buttons = [...document.querySelectorAll('button')]
+      function show(message, type = '') { status.textContent = message; status.className = type }
+      async function run(save) {
+        buttons.forEach((button) => (button.disabled = true))
+        show(save ? '正在验证并保存……' : '正在测试连接……')
+        try {
+          const result = await invoke(save ? 'save_server' : 'test_server', { input: input.value })
+          input.value = result.serverUrl
+          show(save ? '连接成功，正在进入墨痕……' : '连接成功，可以保存并进入。', 'success')
+        } catch (error) { show(error?.message || String(error || '连接失败，请检查地址。'), 'error') }
+        finally { buttons.forEach((button) => (button.disabled = false)) }
+      }
+      document.querySelector('#test').addEventListener('click', () => run(false))
+      document.querySelector('#save').addEventListener('click', () => run(true))
+      input.addEventListener('keydown', (event) => { if (event.key === 'Enter') run(true) })
+      invoke('get_settings').then((settings) => {
+        document.querySelector('#product-name').textContent = settings.productName
+        document.querySelector('#version').textContent = `版本 ${settings.version}`
+        document.querySelector('#role-mark').textContent = settings.role === 'teacher' ? '师' : '学'
+        input.value = settings.serverUrl
+        input.focus()
+      })
+    </script>
+  </body>
+</html>

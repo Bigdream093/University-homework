@@ -1,0 +1,505 @@
+# 005 · 学生作业提交
+
+## 学生作业提交规则
+
+学生从课程作业卡片点击「查看详情并提交」，进入这项作业的独立提交页。个人作业按学生保存，小组作业按发布时的成员快照保存。小组成员共用提交记录与次数，可提交的成员由教师设置的规则决定。作业发布、成员快照与延期申请见 [004 作业管理](004-assignments.md)。
+
+文件作业按要求选择源文件和预览图，在线作答在页面填写文字。服务器确认保存后才显示提交成功，并记录提交时间和迟交状态。个人源文件以「姓名_学号」命名，小组源文件以「第1组.组名」命名，未命名的小组只使用「第1组」这样的编号。文件保留扩展名。
+
+## 1. 模块功能
+
+1. **读取作业和当前提交**：进入提交页时加载要求、个人或小组身份、当前提交和可操作状态。
+2. **保存草稿和离页提醒**：在本机保留文字答案，恢复未提交内容，并提醒未保存或上传未决的离页操作。
+3. **检查并确认提交**：提交前刷新权限和截止，检查题目与文件，并确认迟交或覆盖历史。
+4. **上传并保存提交**：传输文件或在线答案，经服务器确认后保存当前提交、历史与回执。
+5. **暂停、继续和取消上传**：保留上传会话，按服务器已收到的位置继续传输，或取消未完成会话。
+6. **重交和退回后补交**：按作业规则主动重交，或在教师退回后补交，并保留相应历史。
+7. **查看提交历史**：学生查看本人或本组的各次提交和文件状态。
+
+## 2. 界面设计
+
+### 页面状态与显示规则
+
+以下全页图以「个人作业 · 距截止超过 24 小时 · 首次提交」为基准。对照时依次看页头的截止时间与提示、作业要求旁的提交区、下方的延期申请，以及页头右侧的「提交历史」。分组作业另在作业要求上方显示本次作业小组。
+
+![个人作业在截止前的首次提交页](../assets/screenshots/005-state-personal.png)
+
+#### 截止时间如何影响提交页
+
+以作业已发布、已有提交资格且处于首次提交为前提。获准延期后用更新的有效截止判断所处状态。按钮仍须等必填项检查通过才可点击。
+
+| 有效截止状态 | 截止卡片与页头 | 提交按钮 | 延期申请 |
+| --- | --- | --- | --- |
+| 无截止 | 显示「暂无截止时间」 | 确认提交 | 延期面板可见，申请按钮隐藏 |
+| 距截止超过 24 小时 | 显示有效截止 | 确认提交 | 有原截止且符合资格时可申请 |
+| 距截止 24 小时以内，尚未超过 | 显示有效截止和倒计时提醒 | 确认提交 | 有原截止且符合资格时可申请 |
+| 已超过截止 | 显示有效截止和超时提醒 | 仍要迟交，点击后需再次确认 | 有原截止且符合资格时仍可申请 |
+
+#### 个人、分组与提交资格
+
+| 本次作业身份 | 小组信息 | 提交区与延期 | 提交历史 |
+| --- | --- | --- | --- |
+| 个人作业 | 隐藏 | 符合条件可提交和申请延期 | 本人的已有记录 |
+| 小组作业，有资格代表本组提交 | 显示本次作业的小组和成员 | 可代表小组提交，次数全组共用。符合条件可申请延期 | 本组已有记录 |
+| 小组作业，当前组员无提交资格 | 显示本组名单和权限提示 | 提交操作不可用，申请按钮隐藏 | 可查看本组已有记录 |
+| 未被安排参与小组作业 | 无本组名单，提示未被安排参与 | 提交操作不可用，无本组有效截止或申请入口 | 历史弹窗显示空记录 |
+
+#### 提交区如何随记录和作业状态变化
+
+| 当前记录或限制 | 提交区的主要显示 |
+| --- | --- |
+| 尚未提交 | 打开答题或文件编辑区。必答题、源文件、预览图按作业设置显示 |
+| 已提交，允许主动重交 | 显示等待批改和最近提交时间，可点「修改提交」 |
+| 已提交，主动重交次数用完 | 已提交状态仍可见，「修改提交」不可用 |
+| 已退回 | 显示退回原因。具备提交资格时可点「修改并重新提交」 |
+| 已批改 | 显示已完成批改。教师填写评语时显示「教师评语」，隐藏修改入口 |
+| 作业关闭或课程归档 | 有提交记录时显示当前状态，尚未提交时显示禁用的编辑区。延期面板只读 |
+
+教师分数仅在教师端可见。小组成员按已有访问权限查看本组当前提交上的教师评语。空评语时页面省略该区域。
+
+[![学生在当前提交中查看教师评语](../assets/screenshots/005-teacher-feedback.png)](../assets/screenshots/005-teacher-feedback.png)
+
+#### 同一份已超时小组作业的角色对照
+
+| 指定提交人 | 普通组员 |
+| --- | --- |
+| [![指定提交人视角，显示超时和延期申请入口](../assets/screenshots/005-state-group-submitter.png)](../assets/screenshots/005-state-group-submitter.png) | [![普通组员视角，显示超时和无提交权限提示](../assets/screenshots/005-state-group-member.png)](../assets/screenshots/005-state-group-member.png) |
+
+两图使用同一作业。指定提交人会看到「本次提交将记为迟交，老师可以看到。」，填写必答题后可发起迟交。普通组员只看到超时标题，下方显示本组由指定成员提交。普通组员仍可查看本组信息和已有记录。
+
+### 1. 读取作业和当前提交
+
+全页样式见上方个人和分组状态对照。从课程作业卡片进入后，页头显示作业标题、有效截止时间和「提交历史」。小组作业会列出本次作业的固定组别、组员和当前账号能否代表本组提交。「作业要求」标题下方显示满分和重交规则，右侧是作答或当前提交状态。
+
+### 2. 保存草稿和离页提醒
+
+![填写在线答案后离开页面的确认弹窗](../assets/screenshots/005-draft-leave.png)
+
+填写在线答案后点击「← 课程作业」，页面弹出「离开提交页面」。可以点「继续填写」留在原页，也可以选择「保留草稿并离开」。
+
+用同一浏览器和账号重新打开这项作业，先前输入的文字会回填到答案框。离开前选过的源文件和预览图需要重新选择。
+
+### 3. 检查并确认提交
+
+![填写必答题、选择源文件与预览图后的提交检查](../assets/screenshots/005-checklist.png)
+
+文件作业右侧按顺序提供必答题、源文件和预览图区。源文件可点击选择或拖放。选好预览图后可放大、删除或拖动排序。提交前查看下方清单，确认必答题已填写，源文件和预览图均符合作业要求。
+
+![超过截止时间后的迟交确认弹窗](../assets/screenshots/005-late-confirm.png)
+
+超过有效截止时，点击「仍要迟交」会打开迟交提醒。确认「仍要提交」后进入提交。覆盖重交时，确认弹窗也会提示旧文件将被替换。
+
+### 4. 上传并保存提交
+
+![文件上传中的进度、已传大小和操作按钮](../assets/screenshots/005-upload-progress.png)
+
+上传中可查看当前进度、已传大小和正在上传的文件。在线文字作答提交后直接等待服务器保存结果。
+
+![服务器确认保存后的提交成功弹窗](../assets/screenshots/005-receipt.png)
+
+保存确认后，页面弹出「提交成功」，显示回执编号、提交时间、迟交状态、源文件名称、预览图数量和提交次数。点「查看本次提交」可打开提交历史。
+
+### 5. 暂停、继续和取消上传
+
+![暂停后显示继续上传和取消上传按钮](../assets/screenshots/005-upload-paused.png)
+
+传输时点击「暂停」，页面会显示「继续上传」。点击后从服务器确认的进度继续。刷新后恢复时，需重新选择同一文件。
+
+如果要放弃这次传输，点击「取消上传」。页面确认取消后，可重新发起提交。
+
+### 6. 重交和退回后补交
+
+当前状态为等待批改且仍有主动重交次数时，可以点击「修改提交」。页面带入上次答案，源文件和预览图需要为这次提交重新选择。
+
+采用覆盖保存方式的作业已超过截止时，再次提交会在同一个确认框里提示迟交和旧文件替换。
+
+![教师退回后显示修改意见和重新提交入口](../assets/screenshots/005-returned.png)
+
+教师退回后，学生可查看具体修改意见，点击「修改并重新提交」，按要求更新答案和文件。退回后的补交单独计算。
+
+### 7. 查看提交历史
+
+![提交历史中的两张记录卡片，显示当前文件可下载或已替换](../assets/screenshots/005-history.png)
+
+点击页头的「提交历史」，可查看提交人、提交时间、迟交状态和文件可用性。在下方「全部提交历史」中，仍可用的源文件或在线作答可点「下载此版本」。上图的记录卡片供查看。
+
+## 3. 前端
+
+### 1. 界面
+
+#### 文件关系图
+
+页面先装配四个界面组件。打开历史由记录组件发请求，点击下载则经页面转交下载工具。
+
+```mermaid
+flowchart TD
+  P["StudentSubmit.vue<br/>提交页"]
+  P --> E["StudentSubmissionEditor.vue<br/>作答与选文件"]
+  P --> S["StudentSubmissionStatus.vue<br/>提交状态与反馈"]
+  P --> R["StudentSubmissionReceipt.vue<br/>提交成功"]
+  P --> H["SubmissionRecords.vue<br/>提交历史"]
+  E --> F["FileDropZone.vue<br/>选源文件"]
+  E --> V["PreviewImagePicker.vue<br/>选预览图"]
+  H -->|"读取历史和回执"| A["apiRequest.js"]
+  P -->|"接收历史组件的 download"| D["useDownload.js"]
+  D -->|"网页端申请票据"| A
+```
+
+历史和回执读取、网页下载票据与桌面端历史文件下载均见后端图 1。桌面端由下载工具把地址和登录凭证交给客户端。
+
+#### 常见文件和功能
+
+| **文件** | **方法或入口** | **作用** |
+| ------ | --------- | ------ |
+| `StudentSubmit.vue` | `/student/assignments/:id`、`startHistoryDownload()` | 组合提交页、编辑器、状态、回执与历史，处理子组件事件。 |
+| `StudentSubmissionEditor.vue` | `set-answer`、`update:file`、`update:previews`、`submit 事件` | 显示答题、文件和预览图输入、检查清单及上传操作。 |
+| `StudentSubmissionStatus.vue` | `edit 事件` | 显示当前提交、教师评语、退回原因与重交入口。 |
+| `StudentSubmissionReceipt.vue` | `show-history`、`return-to-course 事件` | 保存成功后显示编号、时间、文件、次数和返回入口。 |
+| `SubmissionRecords.vue` | `open()`、`download()` | 查询个人或小组历史与回执，构造历史版本下载参数。 |
+| `FileDropZone.vue` | `onChange()`、`onDrop()` | 选择或拖入源文件，显示格式和大小限制。 |
+| `PreviewImagePicker.vue` | `addFiles()`、`remove()`、`showPreview()` | 选择、排序、删除和预览图片。 |
+| `useDownload.js` | `useDownload()`、`start()` | 下载历史版本的源文件或在线作答。网页端申请票据，桌面端交给客户端。 |
+| `apiRequest.js` | `api.get()`、`api.post()` | 发送历史、回执和下载票据请求。 |
+
+### 2. 文件校验
+
+#### 文件关系图
+
+从 `StudentSubmit.vue` 看三个动作。打开页面时读取作业要求。选文件或填答案时更新检查清单。点击提交时，`submit()` 按下面的顺序处理。
+
+```mermaid
+flowchart TD
+  P["StudentSubmit.vue"]
+  P -->|"load()"| L["useSubmitPage.js"]
+  P -->|"submit()"| F["useSubmitFlow.js"]
+  P -->|"选文件或填答案"| R["submitRules.js"]
+
+  F -->|"confirmCopy()"| R
+  F -->|"refreshPolicy()"| S["useSubmitPolicy.js"]
+  F -->|"预检查"| A["apiRequest.js"]
+
+  L -->|"读页面、转换答案"| A
+  S -->|"查提交策略"| A
+  L -->|"checkPage()"| X["responseChecks.js"]
+  S -->|"checkPolicy()"| X
+```
+
+点提交后，`submit()` **检查清单 → 一次取齐本次提交数据 → 刷新资格和迟交状态 → 必要时确认 → 后端预检查 → 开始上传**。请求标识、预检查和上传都用同一份数据，包括答案、题目版本、源文件、预览图和提交版本。页面读取见后端图 1，提交策略和预检查见后端图 2。
+
+#### 常见文件和功能
+
+| **文件** | **方法或入口** | **作用** |
+| --- | --- | --- |
+| `StudentSubmit.vue` | `sourceCheck`、`acceptFile()`、`checklist` | 根据当前文件和作业限制计算检查结果。选文件时用这份结果提示错误，生成清单时也用它判断源文件是否合格。 |
+| `useSubmitPage.js` | `load()` | 打开页面时读取作业要求、提交资格和已有记录。需要回填旧答案或草稿时，请求转换答案。 |
+| `submitRules.js` | `checkFile()`、`buildChecklist()`、`confirmCopy()` | `checkFile()` 检查源文件后缀和大小。`buildChecklist()` 直接接收文件检查结果，列出必答题、源文件和预览图的完成情况。`confirmCopy()` 生成迟交或覆盖的弹窗文案。 |
+| `useSubmitFlow.js` | `submit()`、`intentKey()`(识别重试是否还是同一次提交)、`confirmSubmit()` | 清单通过后一次取齐本次提交的数据，供生成请求标识、预检查和上传共用。刷新资格后按需弹窗，后端预检查通过才上传。 |
+| `useSubmitPolicy.js` | `refreshPolicy()` | 向服务器查询当前能否提交、有效截止时间和是否迟交，并更新页面。 |
+| `responseChecks.js` | `checkPage()`、`checkPolicy()` | 页面加载和策略刷新收到数据后，分别调用这两个方法检查返回字段。 |
+| `apiRequest.js` | `api.get()`、`api.post()` | 发送提交页读取、答案转换、策略查询和预检查请求。 |
+
+### 3. 上传
+
+#### 文件关系图
+
+上传从 `useSubmitFlow.js` 进入页面装配的上传工具。有实际文件时走分片会话，没有实际文件时交给普通提交工具。离页保护和草稿存储在本地处理。
+
+```mermaid
+flowchart TD
+  P["StudentSubmit.vue"] --> F["useSubmitFlow.js<br/>发起上传"]
+  F -.->|"调用页面传入的 upload.start()"| U["useChunkUpload.js"]
+  U -->|"有文件，处理分片会话"| A["apiRequest.js"]
+  U -->|"无文件，委托普通提交"| N["useUpload.js"]
+  N -->|"普通提交和结果查询"| A
+  U --> C["uploadCache.js<br/>保存上传状态"]
+  N --> C
+  P --> G["useSubmitGuard.js<br/>离页保护"]
+  P --> D["useSubmitDraft.js<br/>保存文字草稿"]
+  G -.->|"调用页面传入的 saveDraft()"| D
+  D --> B["draftStorage.js"]
+```
+
+普通提交和分片上传都接后端图 3。`useSubmitFlow.js` 还使用 `useUpload.js` 提供的请求编号与指纹工具。
+
+#### 常见文件和功能
+
+| **文件** | **方法或入口** | **作用** |
+| ------ | --------- | ------ |
+| `StudentSubmit.vue` | `useChunkUpload()`、`useSubmitDraft()`、`useSubmitGuard()` | 装配上传、草稿和离页保护逻辑，把上传实例交给提交流程。 |
+| `useSubmitFlow.js` | `submit()`、`upload.start()` | 生成本次提交的请求标识并发起上传，按结果更新状态和清理草稿。 |
+| `useChunkUpload.js` | `useChunkUpload()`、`start()`、`pause()`、`cancel()` | 创建或恢复上传会话，按偏移传输分片，支持暂停、继续和取消。 |
+| `useUpload.js` | `useUpload()`、`run()`、`newRequestId()`、`intentSignature()` | 生成请求编号和内容指纹，负责普通提交与结果查询。 |
+| `uploadCache.js` | `readState()`、`writeState()`、`clearState()` | 保存上传会话和请求状态，浏览器缓存不可用时使用内存。 |
+| `useSubmitDraft.js` | `readContent()`、`saveDraft()`、`clearContent()` | 保存文字答案及上次选文件名，管理已保存内容的基线。 |
+| `useSubmitGuard.js` | `canLeave()`、`guardUnload()` | 在内容未保存或上传结果未决时提示，按操作保留草稿。 |
+| `draftStorage.js` | `readDraftText()`、`writeDraftText()` | 按当前用户与作业对应的键读写本地文字草稿。 |
+| `apiRequest.js` | `api.get()`、`api.post()`、`api.put()`、`api.delete()` | 发送会话、分片、普通提交和结果查询请求。 |
+
+## 4. 后端
+
+三张图沿用前端的编号与主题，依次说明页面及历史读取、提交校验和上传保存。
+
+### 1. 界面
+
+#### 文件关系图
+
+`server.js` 挂载学生提交和下载票据路由。提交路由负责读页面、转换答案、查记录和直接取文件，网页端还要经过下载票据路由。
+
+```mermaid
+flowchart TD
+  I["server.js"] --> R["submissionApi.js<br/>学生提交"]
+  I --> T["downloadApi.js<br/>下载票据"]
+  R -->|"读取作业"| A["assignmentDetail.js"]
+  R -->|"查询提交、历史和回执"| Q["submissionQueries.js"]
+  R -->|"转换答案"| V["requiredAnswers.js"]
+  R -->|"直接下载"| F["submissionFiles.js"]
+  T -->|"核对提交归属"| Q
+  T -->|"凭票下载"| F
+  F -->|"核对提交归属"| Q
+  Q -->|"选个人或小组表"| M["submissionTables.js"]
+  Q --> D["db.js"]
+```
+
+前端图 1 的历史与下载，以及前端图 2 的页面加载和答案转换，都从这里进入。网页版先申请票据，再凭票取指定历史版本。桌面端通过认证请求直接取文件。
+
+#### 常见文件和功能
+
+| **文件** | **方法或入口** | **作用** |
+| ------ | --------- | ------ |
+| `server.js` | `app.use()` | 挂载学生提交与下载票据路由。 |
+| `submissionApi.js` | `GET /student-page`、`POST /answer-view`、`GET /history`、`GET /receipts`、`GET /file` | 提供作业提交页、答案转换、历史、回执和文件入口。 |
+| `downloadApi.js` | `POST /downloads/ticket`、`GET /download-files/:ticket` | 核对访问权限及历史文件状态，签发下载票据并处理凭票下载。 |
+| `assignmentDetail.js` | `getAssignmentDetail()` | 读取作业详情和课程信息，供聚合提交页使用。 |
+| `submissionQueries.js` | `currentSubmission()`、`studentView()`、`historyRows()`、`receipts()`、`submissionAccess()` | 查询当前提交、历史和回执，并核对访问归属。`studentView()` 返回当前教师评语 `comment`，剔除教师分数 `score`。 |
+| `requiredAnswers.js` | `answerInput()`、`requiredAnswerValues()` | 解析题目与答案，供答题恢复及界面显示。 |
+| `submissionFiles.js` | `serveSubmissionFile()` | 下载获授权的当前或历史源文件，也可返回在线作答文本。 |
+| `submissionTables.js` | `submissionTables()` | 根据个人或小组提交返回对应的记录表、历史表和关联字段。 |
+| `db.js` | `db.prepare()` | 提供查询当前提交、历史和回执的数据库连接。 |
+
+### 2. 校验
+
+#### 文件关系图
+
+学生提交路由提供「读取提交策略」和「提交预检查」两个入口。上传完成后的正式保存继续使用权限、截止、答案和文件规则。
+
+```mermaid
+flowchart TD
+  R["submissionApi.js"] -->|"GET /submission-policy"| Q["submissionQueries.js<br/>提交上下文"]
+  R -->|"核对作业与提交主体"| A["access.js"]
+  Q --> D["assignmentDeadlines.js<br/>有效截止"]
+  R -->|"POST /submission-check"| U["uploadSessions.js"]
+  U --> A
+  A --> P["submitPermissions.js"]
+  U --> V["requiredAnswers.js"]
+  U --> F["fileRules.js"]
+  S["submissionSave.js"] --> A
+  S --> D
+  S --> V
+  S --> F
+```
+
+##### 怎么读这张图
+
+1. **查现在能不能交。** `submissionApi.js` 收到 `GET /submission-policy` 后，通过 `assignmentAccess()` 读取作业并核对课程访问权限，再通过 `subjectFor()` 确定提交归个人还是小组。后者调用 `canSubmitAssignment()` 检查作业状态和小组提交人资格。`studentContext()` 再结合当前记录判断能否重交，并用 `getEffectiveDeadline()` 取得有效截止。路由返回提交资格、有效截止和是否迟交。
+2. **查这次准备交的内容。** `submissionApi.js` 收到 `POST /submission-check` 后调用上传会话服务的 `checkSubmission()`。它核对作业状态、提交人和必答题版本，通过 `answerInput()`、`requiredAnswerError()` 处理并检查答案，再用文件规则检查源文件后缀、大小和预览图数量、格式。此时收到的是文件名、大小和用途等清单信息。通过后返回 `{ ok: true }`。
+3. **提交前最后复核并写入。** 后端图 3 的普通提交和分片完成最终都调用 `saveSubmission()`。它在事务内按最新记录复核资格、提交版本、重交次数、答案及文件约束，按保存时的有效截止计算迟交，再写入提交记录和回执。比如两名组员先后提交时，第二次请求仍带旧版本号，就会在这里收到 `409`。
+
+三个入口分别解决三件事：页面能否继续提交、当前内容能否进入上传、服务端能否正式保存。文件上传期间，作业设置和当前提交记录都可能变化，因此保存时仍要复核。
+
+#### 常见文件和功能
+
+| **文件** | **方法或入口** | **作用** |
+| ------ | --------- | ------ |
+| `submissionApi.js` | `GET /submission-policy`、`POST /submission-check` | 返回提交策略，调用上传会话服务的 checkSubmission 执行预检查。 |
+| `submissionQueries.js` | `studentContext()` | 整理当前提交资格和有效截止。 |
+| `access.js` | `assignmentAccess()`、`subjectFor()` | 核对课程、作业和提交主体权限。 |
+| `submitPermissions.js` | `canSubmitAssignment()` | 判断当前作业状态与个人或小组提交资格。 |
+| `assignmentDeadlines.js` | `getEffectiveDeadline()` | 结合原截止和批准延期计算有效截止。 |
+| `uploadSessions.js` | `checkSubmission()` | 校验题目版本、必答题及源文件和预览图清单。 |
+| `submissionSave.js` | `saveSubmission()` | 在事务内重新验证权限、版本、重交限制、答案与文件。 |
+| `requiredAnswers.js` | `answerInput()`、`requiredAnswerError()` | 校验必答题与答案结构。 |
+| `fileRules.js` | `fileSizeAllowed()`、`allowedUploadName()`、`previewCountAllowed()`、`previewFileAllowed()` | 提供文件大小、后缀及预览图约束检查。 |
+
+### 3. 上传
+
+#### 文件关系图
+
+```mermaid
+flowchart TD
+  I["server.js"]
+  R["submissionApi.js<br/>普通提交"]
+  U["uploadSessionApi.js<br/>分片上传入口"]
+  M["multipartUpload.js<br/>接收表单与文件"]
+  W["uploadStream.js<br/>写临时文件"]
+  T["requestTracking.js<br/>记录普通请求结果"]
+  X["uploadSessions.js<br/>管理分片会话"]
+  S["submissionSave.js<br/>保存提交"]
+  K["submissionTables.js<br/>映射个人或小组表"]
+  D["db.js<br/>数据库事务"]
+
+  I -->|"/assignments/:id/submit"| R
+  I -->|"/upload-sessions"| U
+  R -->|"解析 multipart 表单"| M
+  M -->|"有文件时流式写盘"| W
+  R -->|"表单解析后跟踪请求"| T
+  T -.->|"执行路由提供的保存回调"| S
+  U -->|"创建、查询、写分片、完成或取消"| X
+  X -->|"作业会话完成时调用"| S
+  S --> K
+  S -->|"提交、历史、预览图与回执"| D
+```
+
+##### 怎么读这张图
+
+1. **普通提交先解析表单，再跟踪保存结果。** `submissionApi.js` 收到 `POST /assignments/:id/submit` 后，先核验提交资格，再交给 `multipartUpload.js` 的 `receiveSubmissionFiles()`。表单带文件时，`uploadStream.js` 的 `writeUploadStream()` 将文件流式写入临时目录，并计算字节数和 SHA-256。
+2. **虚线表示执行保存回调。** 表单解析完成后，`submissionApi.js` 把调用 `saveSubmission()` 的回调传给 `requestTracking.js` 的 `runTrackedOperation()`。请求跟踪按请求编号和内容指纹识别已保存的相同请求，重试时可直接返回原结果。
+3. **分片上传在收到完成请求时才保存。** `uploadSessionApi.js` 把分片请求交给 `uploadSessions.js` 的 `writeUploadChunk()`，逐片检查偏移、长度和 SHA-256，并记录已收到的字节数。`completeUploadSession()` 确认文件收齐，复核作业规则，准备源文件和预览图后，再调用 `saveSubmission()`。
+4. **两条路径共用保存逻辑。** `submissionSave.js` 通过 `submissionTables.js` 选择个人或小组的记录表，并在事务中复核提交资格、基础版本和重交限制，写入提交、历史、预览图与回执。如果上传期间已有组员提交新版本，旧版本会在这一步收到 `409`。
+
+#### 常见文件和功能
+
+| **文件** | **方法或入口** | **作用** |
+| ------ | --------- | ------ |
+| `server.js` | `app.use()` | 在 `/api` 下挂载普通提交和上传会话路由。 |
+| `submissionApi.js` | `POST /assignments/:id/submit`、`GET /assignments/:id/upload-status/:key` | 接收普通提交，提供保存回调和结果查询入口。 |
+| `multipartUpload.js` | `receiveSubmissionFiles()` | 解析普通 multipart 表单，整理源文件和预览图。 |
+| `uploadStream.js` | `writeUploadStream()` | 将文件流写入临时文件，并计算字节数及 SHA-256。 |
+| `requestTracking.js` | `runTrackedOperation()`、`getOperationStatus()` | 核对请求编号与内容指纹，记录、查询和重放普通请求结果。 |
+| `uploadSessionApi.js` | `POST /upload-sessions`、`GET /upload-sessions/:id`、`PUT /upload-sessions/:id/files/:fileId/chunk`、`POST /upload-sessions/:id/complete`、`DELETE /upload-sessions/:id` | 提供创建、查询、传分片、完成和取消入口。 |
+| `uploadSessions.js` | `createUploadSession()`、`getUploadSession()`、`writeUploadChunk()`、`completeUploadSession()`、`cancelUploadSession()` | 跟踪上传进度，校验分片与完整性，准备文件并在作业会话完成时调用保存服务。 |
+| `submissionSave.js` | `saveSubmission()` | 在事务内复核并写入提交、历史、预览图和回执，返回保存结果。 |
+| `submissionTables.js` | `submissionTables()` | 提供个人及小组的记录表、历史表和关联字段。 |
+| `db.js` | `db.transaction()`、`db.prepare()` | 提供数据库事务和查询，支持提交保存、请求跟踪和会话状态记录。 |
+
+
+
+## 5. 操作指南
+
+### 读取作业和当前提交
+
+**实现原理**　进入提交页时一次取得作业要求、提交资格和当前记录。个人作业按学生读取，小组作业按作业成员快照定位同一份组提交。页面根据当前记录和服务端时间决定显示编辑区、提交状态或受限提示。
+
+**实现方法**
+
+1. `StudentSubmit.vue` 装配 `useSubmitPage.js`，由 `load()` 请求 `GET /api/assignments/:id/student-page`。切换作业时取消上一条加载请求，并用加载序号丢弃过期响应。
+2. `submissionApi.js` 调用 `getAssignmentDetail()` 读取作业，调用 `subjectFor()` 确定提交主体，再通过 `currentSubmission()` 和 `studentContext()` 取得当前记录与操作条件。接口返回 `{ assignment, context, submission }`，无当前记录时 `submission` 为 `null`。
+3. 前端用 `responseChecks.js` 的 `checkPage()` 检查响应，并用 `assignment.server_now` 对齐页面时间。编辑区和状态区根据作业要求、已有记录与提交资格显示对应内容。
+
+```mermaid
+flowchart TD
+  P["useSubmitPage.js 加载作业"] --> A["submissionApi.js 聚合数据"]
+  A --> Q["submissionQueries.js 查询当前记录"]
+  A --> R["responseChecks.js 检查响应"]
+  R --> E["显示编辑区或当前状态"]
+```
+
+### 保存草稿和离页提醒
+
+**实现原理**　以已保存的作答为基线判断是否还有改动。未提交的文字和上次选择的文件名按用户与作业保存在当前浏览器会话中。再次进入时可以回填文字，源文件和预览图需要重新选择。
+
+**实现方法**
+
+1. `useSubmitDraft.js` 用 `draftStorage.js` 的 `readDraftText()` 和 `writeDraftText()` 读写 `sessionStorage`。页面加载后先设置已保存内容的基线，再恢复本机草稿。逐题作答通过 `POST /api/assignments/:id/answer-view` 转换为当前题目的输入字段。
+2. `useSubmitGuard.js` 在路由离开或切换作业时检查未保存内容。普通未保存状态先写入草稿，再询问是否离开。提交进行中或结果未确认时阻止站内离页。刷新或关闭页面时，由 `beforeunload` 触发浏览器提示。
+3. `useSubmitFlow.js` 收到确认成功的提交结果后清理相应的内容和文件名。提交失败或结果未确认时保留草稿。
+
+```mermaid
+flowchart TD
+  E["编辑答案或选择文件"] --> D["写入文字草稿和文件名"]
+  D --> L["再次进入时恢复文字"]
+  E --> G["尝试离开页面"]
+  G -->|"有未保存内容"| C["保存草稿并询问"]
+  G -->|"提交进行中或结果未确认"| B["阻止站内离页"]
+```
+
+### 检查并确认提交
+
+**实现原理**　页面清单帮助学生发现缺项，服务端策略给出当前提交资格和迟交结论。确认后，服务端按最新规则预检查题目版本、答案和文件清单。请求标识、预检查和上传都使用同一份本次提交数据。
+
+**实现方法**
+
+1. `useSubmitFlow.js` 的 `submit()` 先保存草稿并检查页面清单。`submitRules.js` 的 `checkFile()` 和 `buildChecklist()` 检查必答题、源文件及预览图要求。清单通过后固定本次答案、题目版本、文件及 `base_version`。
+2. `useSubmitPolicy.js` 的 `refreshPolicy()` 请求 `GET /api/assignments/:id/submission-policy`，更新 `can_submit`、`effective_deadline`、`server_now` 和 `is_late`。允许提交时，再由 `confirmSubmit()` 按需提示迟交或覆盖。权限已变化则刷新页面。
+3. 确认后调用 `POST /api/assignments/:id/submission-check`，提交 `metadata`、`base_version` 和由用途、文件名、大小组成的清单。`uploadSessions.js` 的 `checkSubmission()` 校验作业状态、提交主体、必答题版本、答案及文件规则。通过返回 `{ ok: true }`，题目版本变化返回 `409`，预检查失败时停止上传。
+
+
+
+### 上传并保存提交
+
+**实现原理**　有实际文件时分片上传，只有在线答案时一次提交表单。两条路径都交给 `saveSubmission()` 正式保存。传输完成后，页面以服务端返回或查询到的保存结果确认提交成功。
+
+**实现方法**
+
+1. **分片上传**　`useChunkUpload.js` 的 `start()` 调用 `POST /api/upload-sessions` 创建会话，传入作业编号、`base_version`、答题元数据和文件清单。`uploadSessionApi.js` 将分片交给 `uploadSessions.js` 的 `writeUploadChunk()` 校验偏移、长度和 SHA-256。文件收齐后，`POST /api/upload-sessions/:id/complete` 触发 `completeUploadSession()`，复核规则并准备源文件及预览图。
+2. **普通提交**　没有文件时，`start()` 委托 `useUpload.js` 的 `run()` 请求 `POST /api/assignments/:id/submit`。`submissionApi.js` 经 `multipartUpload.js` 接收表单，再由 `requestTracking.js` 的 `runTrackedOperation()` 执行保存回调。相同请求编号和内容指纹已成功时，可复用原结果。
+3. **保存与确认**　`submissionSave.js` 的 `saveSubmission()` 在事务内复核权限、版本、答案和文件约束，按有效截止记录迟交，保存当前记录、历史、预览图和 `receipt_no`。网络结果不明时，分片查会话，普通提交查 `GET /api/assignments/:id/upload-status/:key`。确认成功后清理草稿并显示 `StudentSubmissionReceipt.vue`。
+
+```mermaid
+flowchart TD
+  U["useChunkUpload.js 选择上传方式"]
+  U -->|"有文件"| C["分片会话收齐后完成"]
+  U -->|"只有在线答案"| N["普通表单进入保存回调"]
+  C --> S["submissionSave.js 复核并保存"]
+  N --> S
+  S --> R["确认保存成功后显示回执"]
+```
+
+### 暂停、继续和取消上传
+
+**实现原理**　续传以服务端确认的已接收字节数为准。暂停停止当前传输并保留会话，继续使用同一次提交的文件与会话，取消则清理尚未完成的会话及其临时文件。
+
+**实现方法**
+
+1. **暂停**　`StudentSubmissionEditor.vue` 的暂停操作调用 `useChunkUpload.js` 的 `pause()`，中止当前分片请求。`uploadCache.js` 保留会话编号、提交签名和请求标识。
+2. **继续**　再次运行 `start()` 时，以答案、版本和文件信息生成签名。签名匹配则调用 `GET /api/upload-sessions/:id`，按各文件的 `uploaded_bytes` 从服务端已确认的位置继续。页面重进后须重新选择匹配的文件。没有可恢复的会话时重新创建。
+3. **取消**　`cancel()` 调用 `DELETE /api/upload-sessions/:id`，由 `cancelUploadSession()` 清理未完成会话。成功后清除本地会话线索。保存进行中时服务端拒绝取消，页面需先确认保存结果。
+
+```mermaid
+flowchart TD
+  U["分片上传会话"]
+  U -->|"暂停"| P["停止请求并保留会话"]
+  P -->|"继续"| R["查询服务端偏移并续传"]
+  U -->|"取消"| C["请求删除会话"]
+  C -->|"尚未完成"| D["清理临时文件和本地会话线索"]
+  C -->|"正在保存"| S["确认保存结果"]
+```
+
+### 重交和退回后补交
+
+**实现原理**　已提交作业的再次提交计入主动重交次数。教师退回后补交只增加提交总次数，已评分或已确认阅览的提交需先由教师退回。个人和小组都用当前提交总次数作为版本，防止旧页面覆盖新提交。
+
+**实现方法**
+
+1. `StudentSubmissionStatus.vue` 根据记录状态和提交资格显示重交或补交入口，并展示服务端返回的非空评语。确认后沿用检查和上传流程，`useSubmitFlow.js` 将当前记录的 `submit_count` 作为 `base_version` 传给后端，首次提交传 `0`。
+2. `saveSubmission()` 在事务内读取当前记录，复核状态与主动重交额度，再用当前 `submit_count` 比对 `base_version`。若同组成员已提交新版本，则返回 `409`，页面保留输入供刷新后重新确认。
+3. 保存成功后，当前记录恢复为已提交状态，更新次数并清空上一轮评分、评语和退回原因。覆盖模式将旧源文件和旧预览图标为已替换并登记清理，保留历史答案和回执。追加模式保留各次可用文件。
+
+```mermaid
+flowchart TD
+  A["发起重交或退回后补交"] --> V["事务内核对状态、次数和版本"]
+  V -->|"版本已更新"| X["提示刷新并保留输入"]
+  V -->|"校验通过"| S["写入新提交和回执"]
+  S -->|"覆盖"| R["标记旧文件已替换"]
+  S -->|"追加"| K["保留各次可用文件"]
+```
+
+### 查看提交历史
+
+**实现原理**　提交时保存回执快照，查看历史时同时读取当前文件状态。学生可查看本人或本组的历史与回执卡片，并在「全部提交历史」下载仍可用的源文件或在线作答。
+
+**实现方法**
+
+1. `SubmissionRecords.vue` 的 `open()` 并行读取 `GET /history` 与 `GET /receipts`。这两个路径挂在 `/api/submissions/:id` 或 `/api/group-submissions/:id` 下，由 `submissionApi.js` 核对归属，再由 `submissionQueries.js` 返回历史详情、回执快照及文件状态。
+2. 文件状态为 `available` 或 `online` 时，历史项显示「下载此版本」。组件把 `history_id` 和个人或小组标识交给 `StudentSubmit.vue`，再由 `useDownload.js` 发起下载。
+3. 网页端通过 `downloadApi.js` 申请票据再取文件，签发与取文件时都会核对权限和指定版本。桌面端通过认证访问 `GET /file?history_id=…`。两条路径都由 `submissionFiles.js` 返回获授权的源文件或在线答案文本。历史预览图的访问和票据由 `previewApi.js` 处理。图片预览和教师打包见 [006 教师批改](006-grading.md)。
+
+```mermaid
+flowchart TD
+  H["打开提交历史"] --> Q["校验归属并加载历史、回执"]
+  Q --> D["选择可下载的历史版本"]
+  D -->|"网页端"| W["申请票据并取文件"]
+  D -->|"桌面端"| C["使用登录凭证取文件"]
+  W --> F["返回指定版本的文件或答案"]
+  C --> F
+```
+

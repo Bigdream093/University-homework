@@ -1,0 +1,11 @@
+{
+  "productName": "墨痕学生端",
+  "identifier": "com.kexu.homework.student",
+  "bundle": { "icon": ["icons/student/icon.ico"] },
+  "plugins": {
+    "updater": {
+      "endpoints": ["http://nas.local:34567/update/student/win-x64/latest.json"]
+    }
+  }
+}
+

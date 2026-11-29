@@ -1,0 +1,32 @@
+墨痕 1.8.6 NAS 部署说明
+
+适用范围：Linux/amd64 Docker NAS。发布包内有后端镜像和 Nginx 镜像的 gzip Docker 归档。请把整个 1.8.6 发布目录复制到 NAS 的部署目录，保留目录结构。
+
+升级前先备份现有 .env、数据目录、附件目录和 docker-compose.yml。不要用 .env.example 覆盖现有 .env，也不要删除原数据和附件目录。将当前部署使用的 compose 配置与 nginx.conf 备份后，再用本包的对应文件替换。
+
+在发布目录中导入镜像：
+
+  docker load -i university-homework-1.8.6-linux-amd64.tar.gz
+  docker load -i nginx-mohen-1.8.6-linux-amd64.tar.gz
+
+在此目录执行：
+
+  docker compose up -d --force-recreate
+
+确认两个容器运行正常：
+
+  docker compose ps
+  docker compose logs --tail=100 university-homework nginx
+
+默认访问端口为 34567，可用 APP_PORT 修改。检查 http://NAS地址:34567/api/health 返回版本 1.8.6，并打开首页。学生端和教师端更新清单分别位于：
+
+  /update/student/win-x64/latest.json
+  /update/teacher/win-x64/latest.json
+
+若使用域名，请在 NAS 的反向代理中配置 HTTPS，并转发到本部署端口。容器内 Nginx 监听 HTTP 80；HTTPS 由 NAS 反向代理终止。Windows 更新文件的下载目录是本包的 update/，不要移动或合并该目录。
+
+本次已在本机隔离 Docker 环境中完成镜像导入、Compose 启动、Nginx 配置、反向代理、下载与哈希验证。没有对真实 NAS 执行部署；部署后仍需由运维人员检查原有数据、附件、域名证书和反向代理规则。
+
+仅更新 Tauri 桌面客户端时：若 NAS 已运行本目录对应的 1.8.6 部署，更新文件通过 ./update 独立挂载，不需要重新导入后端或 Nginx 镜像。将新版 update/ 内的角色子目录同步到 NAS 实际挂载的 update/，保持目录结构，并确认文件对 Nginx 可读。先上传安装包与 .exe.sig，最后替换 latest.json；仅替换文件内容通常无需重启容器。若出现权限问题，可修正新文件读取权限，或重启 nginx 服务以执行本配置的启动权限修复。
+
+本次 latest.json 仅供 Tauri 客户端识别；旧 Electron 客户端仍读取 latest.yml，不能仅凭本次文件完成自动迁移。Electron 到 Tauri 的兼容迁移安装包尚未实现。旧版同为 1.8.6 时，常规更新也不会把同版本识别为新版本。

@@ -1,0 +1,139 @@
+{
+  "testedAt": "2026-10-22T07:55:18.870Z",
+  "status": "passed",
+  "environment": "isolated local Docker linux/amd64 with existing Nginx configuration",
+  "imageTag": "university-homework:1.8.6",
+  "imageId": "sha256:902c5c7d9ec84a3ac4f83b857e788ece66a415478c88cefb8251549d68f4125e",
+  "previousImageId": "sha256:203bae36bac071fcb9e643fa5784ddc04ad132fb15f7a0fdb93801754acff99c",
+  "base": {
+    "image": "node:24-alpine",
+    "digest": "sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53",
+    "alpine": "3.24.3",
+    "node": "v24.22.1"
+  },
+  "source": {
+    "version": "1.8.6",
+    "declaredSourceSha256": "f62851b331bc80a6d09d1eff1dfac6db4b38a55b1b3cb0a08b6809730cb7abf7",
+    "originalRuntimeFiles": {
+      "files": 165,
+      "sha256": "4b2a9cf7cac0b5573e65793b85a98ed661f7f7098ac4f4693e2833ed8321eac5"
+    },
+    "alpineRuntimeFiles": {
+      "files": 165,
+      "sha256": "4b2a9cf7cac0b5573e65793b85a98ed661f7f7098ac4f4693e2833ed8321eac5"
+    },
+    "identical": true,
+    "projectDockerfileUnchanged": true,
+    "projectBusinessSourceModified": false
+  },
+  "archive": {
+    "file": "university-homework-1.8.6-linux-amd64.tar.gz",
+    "platform": "linux/amd64",
+    "repoTag": "university-homework:1.8.6",
+    "imageCount": 1,
+    "tarBytes": 77250560,
+    "bytes": 76945022,
+    "sha256": "5b4aa52a98e7d6554cb105e6e7998641e66e5eb437eccbf3b392ba50fc537077",
+    "previousBytes": 94858049,
+    "previousSha256": "e12f9195d0c6ef25393a49c7cde23d73731ce899334bd0f53475e2c6cbb80ba7",
+    "savedBytes": 17913027,
+    "savedPercent": 18.884,
+    "dockerLoadPassed": true,
+    "importedLayersAndConfigurationMatchTestedImage": true
+  },
+  "sizes": {
+    "dockerDiskUsageBefore": "398MB",
+    "dockerDiskUsageAfter": "314MB",
+    "compressedContentBytesBefore": 95399559,
+    "compressedContentBytesAfter": 77231647,
+    "note": "Docker 29 disk usage includes packed content and unpacked storage; it is not the gzip archive size."
+  },
+  "tests": {
+    "alpineBackend": {
+      "tests": 118,
+      "passed": 118,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceSha256": "26d20a06dcead3782db4a96218ff0a4de834470fa3716840b0c50006fad81b12"
+    },
+    "originalDebianBackend": {
+      "tests": 118,
+      "passed": 118,
+      "failed": 0,
+      "skipped": 0,
+      "evidenceSha256": "2dee4f6a6f9e88ebb04208c6182e9cff192eabfc9ccbc0af12563ac0ab686c25"
+    },
+    "chromiumThroughNginx": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "evidenceSha256": "4d81e0ad1ebc5f3fb6389fb21dccf0a089895f66d2cd11f94b3bde89ac7f2c48"
+    },
+    "nativeRuntime": {
+      "sqlite": "passed",
+      "sharp": "passed",
+      "excelRoundtrip": "passed",
+      "timezone": "passed",
+      "httpsCertificate": "passed",
+      "node": "v24.22.1"
+    },
+    "importedArchiveHealth": {
+      "ok": true,
+      "version": "1.8.6",
+      "build": {
+        "version": "1.8.6",
+        "source_sha256": "f62851b331bc80a6d09d1eff1dfac6db4b38a55b1b3cb0a08b6809730cb7abf7",
+        "built_at": "2026-10-22T05:34:23.703Z"
+      },
+      "timezone": "Asia/Shanghai",
+      "tz_configured": true
+    },
+    "nginx": [
+      "config check",
+      "health proxy",
+      "business page and CSP",
+      "desktop update manifest",
+      "all 22 browser workflows through proxy"
+    ]
+  },
+  "packaging": {
+    "productionDependencies": "existing 1.8.6 locked versions preserved; musl sharp 0.35.5/libvips 1.3.4 added for the target platform",
+    "preservedPruning": [
+      "ExcelJS browser dist excluded",
+      "SQLite deps, object files, static libraries and test extension excluded",
+      "native runtime modules retained and tested"
+    ],
+    "runtimeBuildToolsPresent": false,
+    "unchangedArtifacts": [
+      ".env.example",
+      "NAS部署说明.txt",
+      "desktop/student/win-x64/latest.yml",
+      "desktop/student/win-x64/墨痕学生端-Setup-1.8.6.exe",
+      "desktop/student/win-x64/墨痕学生端-Setup-1.8.6.exe.blockmap",
+      "desktop/teacher/win-x64/latest.yml",
+      "desktop/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe",
+      "desktop/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe.blockmap",
+      "docker-compose.yml",
+      "nginx-mohen-1.8.6-linux-amd64.tar.gz",
+      "nginx.conf",
+      "update/student/win-x64/latest.yml",
+      "update/student/win-x64/墨痕学生端-Setup-1.8.6.exe",
+      "update/student/win-x64/墨痕学生端-Setup-1.8.6.exe.blockmap",
+      "update/teacher/win-x64/latest.yml",
+      "update/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe",
+      "update/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe.blockmap"
+    ]
+  },
+  "harnessNotes": [
+    "The first backend run omitted server/scripts/student-stats-baseline.mjs from the disposable harness; after including the existing support script both suites passed 118/118.",
+    "The original browser helper could check the late-submission confirmation before it appeared. A temporary copy waits for either confirmation or receipt; receipt, download and data assertions remain intact. The project tests and shipped application were not changed."
+  ],
+  "productionDataUsed": false,
+  "liveNasModified": false,
+  "notTestedThisRun": [
+    "live NAS hardware and production domain certificate",
+    "desktop installation or upgrade (desktop files unchanged)",
+    "other CPU architectures"
+  ]
+}
