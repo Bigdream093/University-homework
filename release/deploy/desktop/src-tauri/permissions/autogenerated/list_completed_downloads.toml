@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-completed-downloads"
+description = "Enables the list_completed_downloads command without any pre-configured scope."
+commands.allow = ["list_completed_downloads"]
+
+[[permission]]
+identifier = "deny-list-completed-downloads"
+description = "Denies the list_completed_downloads command without any pre-configured scope."
+commands.deny = ["list_completed_downloads"]

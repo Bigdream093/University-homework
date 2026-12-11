@@ -1,0 +1,23 @@
+[package]
+name = "course-assistant"
+version = "2.0.0"
+description = "课程助手 Windows 客户端"
+authors = ["课程助手"]
+edition = "2021"
+rust-version = "1.90"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+futures-util = "0.3"
+fs2 = "0.4"
+keyring = { version = "3.6", features = ["windows-native"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
+url = "2"

@@ -1,223 +1,175 @@
 # 008 · 通知
 
-这个模块负责课程通知的编辑、发布、修订和阅读记录。下面只说明**每个文件负责什么，以及这些文件怎样配合**。
+## 课程通知与阅读规则
 
-## 1. 模块能做什么
+常规课程的教师可保存草稿或立刻发布。升级时清除旧排期，待发布的定时通知转为草稿。学生只能查看已发布且尚未撤回的通知。展开后，页面获取全文，并以实际取得的内容版本登记阅读。标题、正文或正文格式修改后，已读过旧版的学生会看到「已更新」。
 
-1. **编辑和保存通知**：教师填写标题和正文，保存草稿或修改允许编辑的通知。
-2. **立即和定时发布通知**：教师立即发布通知，或设置未来时间交给后台发布。
-3. **置顶、排序、撤回和删除草稿**：教师调整通知展示顺序，撤回已发布内容，或删除草稿。
-4. **查看修订历史**：教师查看通知正文各版本，正文修改会使学生看到更新提示。
-5. **阅读通知和更新未读状态**：学生读取摘要、展开正文，并按实际看到的版本登记阅读。
-6. **查看学生阅读记录**：教师查看仍在课程名单中的读者、阅读时间及所见版本。
+教师可查看通知内容和在课学生的阅读记录。已发布通知可修改或撤回。重新发布时创建一条新通知，撤回原件及其阅读记录留在教师端。课程归档后仍可查阅原有可见通知，教师端的写操作不可用。课程归档与恢复见 [002 课程综合管理](002-Courses.md)。
 
-## 2. 界面与文件
+## 1. 模块功能
 
-### 教师通知管理
+1. **编辑和发布通知**　创建富文本通知，可保存草稿或立刻发布。已发布通知可保存修改。
+2. **维护通知列表**　置顶和组内排序，撤回已发布通知，重新发布撤回的内容，或删除草稿。
+3. **查看已读名单**　教师可核对通知版本、发布与撤回时间，以及在课学生读到的版本。
+4. **阅读通知**　学生展开通知查看全文，页面登记所见版本并更新课程未读数。
 
-![教师通知管理](../assets/screenshots/notice-teacher.png)
+## 2. 界面设计
 
-**CourseNotices.vue** 负责教师通知列表、编辑表单、置顶排序、撤回、删除草稿、修订历史和阅读名单。正文输入使用 **RichTextEditor.vue**，阅读使用 **RichTextContent.vue**；学生通知由 **CourseNotices.vue（学生模式）** 展示。
+未读使用靛蓝浅底，更新使用信息蓝，置顶、草稿和撤回使用中性标签。各标签保留状态文字。
 
-## 3. 前端有哪些文件
+### 页面状态与显示规则
 
-### 文件关系图
+| 通知状态 | 教师端 | 学生端 |
+| --- | --- | --- |
+| 草稿 | 显示「草稿」，可编辑、删除，或从编辑窗口发布。 | 隐藏。 |
+| 已发布 | 可展开查看全文、已读名单，或编辑和撤回。 | 首次阅读前显示「未读」。已读版本落后时显示「已更新」，展开可查看全文。 |
+| 已撤回 | 卡片保留正文、撤回时间、原因和已读名单，可点击「重新发布」。 | 整条通知从列表移除，原详情不可访问。 |
+| 课程已归档 | 通知和已读名单只读。 | 仍可查阅已发布通知，课程页的未读数归零。 |
 
-从界面看：**课程综合页 → 教师或学生通知组件 → 正文与请求能力。** 箭头表示装配或调用。
+### 1. 教师发布和管理通知
 
-```mermaid
-flowchart TD
-  C["TchCourseview.vue：教师课程综合页"] --> T["CourseNotices.vue：管理通知"]
-  S["StuCourseview.vue：学生课程综合页"] --> N["CourseNotices.vue（学生模式）：阅读与未读提示"]
-  T --> E["RichTextEditor.vue：编辑正文"]
-  T --> V["RichTextContent.vue：展示正文"]
-  N --> V
-  T -->|"POST / PUT 通知"| R["apiRequest.js：与后端通信"]
-  N -->|"GET 详情 · POST 阅读"| R
-  N -.-> S
-```
+在课程详情的「通知」页签点击「发布通知」。填写标题和富文本正文，按需勾选「置顶显示」。右下角依次是「取消」「保存草稿」「立刻发布」。编辑已发布通知时，右下角为「取消」和「保存修改」。图片上传中无法提交，保存失败时弹窗保留输入。
 
-**CourseNotices.vue 按模式处理教师管理和学生阅读。** 学生模式按需读取正文并登记所见版本。 学生组件将未读数量通知课程页，不在浏览器里替代服务端阅读记录。
+![发布通知窗口右下角为取消、保存草稿和立刻发布](../assets/screenshots/008-notice-publish.png)
 
-### 文件职责对照
+点击卡片可展开正文、操作按钮和时间信息。置顶卡片排在普通卡片之前，「上移」「下移」在各自分组内生效。
 
-| 文件名 | 主要实现的功能 |
-| --- | --- |
-| CourseNotices.vue | 编辑富文本通知，保存草稿/定时/立即发布，置顶排序、撤回、删除草稿，查看阅读人和修订历史。 |
-| CourseNotices.vue（学生模式） | 加载通知摘要，显示未读/更新/撤回，展开读取详情并按所见版本登记阅读，更新课程未读数。 |
-| apiRequest.js | 发送请求、附带登录凭证，接收结果并处理登录失效。 |
-| RichTextEditor.vue | 提供通知正文的富文本编辑。 |
-| RichTextContent.vue | 显示通知正文和修订内容。 |
+![教师通知页展开置顶的已发布通知，显示已读名单、编辑与撤回入口](../assets/screenshots/008-teacher-notices.png)
 
-### 前端接口契约
+### 2. 教师撤回、重新发布和查看已读名单
 
-- 教师表单提交 `title`、`content`、`content_format`、`status` 和发布设置，保存成功后刷新通知。失败时显示 `message` 并保留输入。
-- 学生先读取详情，再用详情中的 `content_revision` 作为 `revision` 上报阅读，按结果更新未读提示。
+撤回后，教师可在原卡片核对撤回时间、原因和阅读记录。点击「重新发布」，弹窗带入原标题、正文和置顶设置。可先编辑，再点击「立刻发布」创建新通知，或点击「保存草稿」保留待发内容。
 
-## 4. 后端有哪些文件
+![重新发布通知窗口已带入撤回通知的标题和正文，底部可保存草稿或立刻发布](../assets/screenshots/008-notice-republish.png)
 
-后端文件运行在服务器上。通知路由负责接收请求，通知服务统一处理状态、内容版本和阅读记录，维护任务负责触发到期发布。
+点击「已读名单」，查看在课学生的学号、姓名、首次查看、最近查看和已读版本。将「已读版本」与卡片的当前修订版本对照，可判断学生是否看过最新版。
+
+已读人数与已读名单均按当前在课学生统计。学生退课时清理其阅读记录，重新加入课程后从新的阅读记录开始统计。
+
+![已读名单显示两名示例学生的首次查看、最近查看以及各自读到的版本](../assets/screenshots/008-notice-readers.png)
+
+### 3. 学生阅读通知
+
+学生打开「通知」时先看到标题、时间和状态标记。每次展开时页面重新核对全文，等待期间显示摘要。全文返回前收起卡片，保留原来的未读或更新提示。全文展示且阅读登记成功后，页面清除该版本的提示。教师撤回后，学生刷新列表或尝试打开旧卡片时，页面移除该条通知并更新未读数量。列表加载失败时可点击「重试」。
+
+![学生端只显示已发布通知，包含已更新、未读和展开的全文](../assets/screenshots/008-student-notices.png)
+
+## 3. 前端
 
 ### 文件关系图
 
-从入口看：**网页请求 → routes.js → service.js；定时任务 → service.js。** 两条路径共用通知服务。
+```mermaid
+flowchart TD
+  T["TchCourseview.vue · 教师课程页"] -->|"管理模式"| N["CourseNotices.vue · 通知页"]
+  S["StuCourseview.vue · 学生课程页"] -->|"阅读模式"| N
+  N -->|"编辑正文"| E["RichTextEditor.vue · 富文本"]
+  N -->|"呈现正文"| V["RichTextContent.vue · 内容显示"]
+  N -->|"列表与刷新"| L["useAsyncList.js / useRefresh.js"]
+  N -->|"详情与提交"| A["apiRequest.js · 接口请求"]
+```
+
+**文件关系说明**
+
+1. **教师管理**　课程页传入课程编号和只读状态。`CourseNotices.vue` 负责表单、状态选择及管理操作，共用富文本组件编辑和显示正文。
+2. **学生阅读**　组件每次展开都会核对正文，按通知编号和版本合并进行中的请求。登记和回写前核对展开状态和当前版本，通过 `unread-count` 事件更新课程页的未读数。
+
+### 常见文件和功能
+
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| `_shared` | [TchCourseview.vue](../../source/_shared/web/pages/TchCourseview.vue)、[StuCourseview.vue](../../source/_shared/web/pages/StuCourseview.vue) | `notices` 页签、`setUnreadCount()` | 分别挂载教师与学生视图，学生页接收未读数。 |
+| 008 所属 | [CourseNotices.vue](../../source/008-notices/web/CourseNotices.vue) | `open()`、`save(status)`、`move()`、`withdraw()`、`remove()` | 编辑、发布、复制撤回通知、排序、撤回和删除。 |
+| 008 所属 | [CourseNotices.vue](../../source/008-notices/web/CourseNotices.vue) | `showReaders()`、`noticeDetail()`、`toggle()` | 读取名单和学生详情，展开时按版本登记阅读，移除已不可访问的通知。 |
+| `_shared` | [RichTextEditor.vue](../../source/_shared/web/shared/ui/content/RichTextEditor.vue)、[RichTextContent.vue](../../source/_shared/web/shared/ui/content/RichTextContent.vue) | `v-model`、`busy`、`content`、`format` | 编辑和展示富文本正文，上传图片时通知父组件。 |
+| `_shared` | [useAsyncList.js](../../source/_shared/web/shared/ui/list/useAsyncList.js)、[useRefresh.js](../../source/_shared/web/shared/ui/list/useRefresh.js)、[LoadErrorRetry.vue](../../source/_shared/web/shared/ui/list/LoadErrorRetry.vue) | `load()`、`onLoaded`、`retry` | 加载、刷新列表及报告失败，并提供重试入口。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js)、[useCollapse.js](../../source/_shared/web/shared/ui/interaction/useCollapse.js) | API 客户端、`toggle()`、`isOpen()` | 发送认证请求，维护卡片展开状态。 |
+
+## 4. 后端
+
+### 文件关系图
 
 ```mermaid
 flowchart TD
-  I["server.js：分发通知请求"] -->|"/api/notices"| R["routes.js：通知"]
-  R --> S["service.js：通知与阅读"]
-  M["maintenance.js：到期检查"] -->|"publishDueNotices"| S
-  S --> C["content.js / 编辑器图片检查<br/>处理正文格式和引用"]
-  S --> O["contentOrder.js：调整顺序"]
-  S --> D["db.js：通知、修订版本和阅读记录"]
+  A["server.js · 挂载 API"] --> R["routes.js · 通知接口"]
+  R -->|"通知操作"| S["service.js · 通知业务"]
+  M["migrations.js · 清理旧排期"] --> D
+  S -->|"正文与图片校验"| C["content.js / editor/access.js"]
+  S -->|"排序"| O["contentOrder.js · 顺序"]
+  S -->|"读写"| D["db.js · 通知、修订和阅读记录"]
 ```
 
-**通知状态、修订版本和阅读规则集中在 service.js，页面与后台任务都调用它。** 排序只交换同置顶状态的通知，正文修改和位置修改采用不同处理。
+**文件关系说明**
 
-### 文件职责对照
+1. **通知请求**　`routes.js` 核对登录和角色，`service.js` 核对课程权限，再处理正文、发布状态、修订和阅读。
+2. **升级迁移**　数据库初始化将旧的定时通知转为草稿并清空排期时间。已到期与未到期的排期均取消，已经发布的通知保留其实际发布时间。
 
-| 文件名 | 主要实现的功能 |
+### 常见文件和功能
+
+| 归属 | 文件 | 方法或接口 | 作用 |
+| --- | --- | --- | --- |
+| 008 所属 | [routes.js](../../source/008-notices/server/routes.js)、[service.js](../../source/008-notices/server/service.js) | `GET /api/courses/:id/notices`、`GET /api/notices/:id` | 教师可读取通知及修订记录。学生只接收已发布通知摘要，访问草稿或已撤回详情返回 `404`。 |
+| 008 所属 | [routes.js](../../source/008-notices/server/routes.js)、[service.js](../../source/008-notices/server/service.js) | `POST /api/courses/:id/notices`、`PUT /api/notices/:id` | 创建或更新通知。创建返回 `201`。标题、正文或格式发生变化时记录新版本。 |
+| 008 所属 | [routes.js](../../source/008-notices/server/routes.js)、[service.js](../../source/008-notices/server/service.js) | `POST /api/notices/:id/withdraw`、`DELETE /api/notices/:id`、`POST /api/notices/:id/move` | 撤回已发布通知、删除草稿或在相同置顶状态内调整顺序。移动方向缺失或无效时统一返回 `400`。 |
+| 008 所属 | [routes.js](../../source/008-notices/server/routes.js)、[service.js](../../source/008-notices/server/service.js) | `POST /api/notices/:id/read`、`GET /api/notices/:id/readers` | 记录首次和最近阅读时间、最大已读版本，供教师查看在课学生的记录。 |
+| `_shared` | [business/access.js](../../source/_shared/server/shared/business/access.js)、[content.js](../../source/_shared/server/shared/base/content.js)、[editor/access.js](../../source/_shared/server/shared/files/editor/access.js) | `courseAccess()`、`contentValue()`、`contentSummary()`、`validateEditorImages()` | 核对课程权限，校验和清洗正文，生成摘要并检查图片引用。 |
+| `_shared` | [contentOrder.js](../../source/_shared/server/shared/business/contentOrder.js) | `nextOrder()`、`moveContent()` | 分配新通知顺序，并在指定课程和置顶分组内移动。 |
+| `_app` | [server.js](../../source/_app/server/src/server.js)、[db.js](../../source/_app/server/src/database/db.js)、[migrations.js](../../source/_app/server/src/database/migrations.js) | `app.use()`、`db.transaction()`、`migrate()` | 挂载路由，存储通知和阅读记录，在升级时取消旧排期。 |
+
+## 5. 操作指南
+
+### 1. 编辑和发布通知
+
+**实现原理**　底部按钮传入 `draft` 或 `published`。首次创建保存版本 1，实际发布时写入 `published_at`。后续内容修改新增版本，单纯调整置顶或排序不产生版本。
+
+**实现方法**
+
+1. 填写标题和正文，点击「保存草稿」或「立刻发布」。`save(status)` 调用新建或更新接口，服务校验权限、正文、图片和状态。发布后通知进入学生列表。
+2. 编辑已发布通知后点击「保存修改」，继续保持发布状态。学生上次看到的版本低于当前版本时，显示「已更新」。直接编辑已撤回原件的请求返回 `409`。
+
+### 2. 排序、撤回、重新发布和删除
+
+1. 勾选「置顶显示」后保存。使用「上移」和「下移」调整同组顺序，移动接口返回 `{ moved }`。
+2. 展开已发布通知后点击「撤回」，确认时可填写原因。撤回后原通知及阅读记录仍可在教师端查看，学生后续获取列表时不会收到该条。
+3. 在撤回卡片点击「重新发布」，核对预填内容后提交新建接口。新通知拥有独立编号，版本从 1 开始，阅读人数从 0 开始。
+4. 展开草稿并点击「删除」。
+
+### 3. 学生阅读与教师核对
+
+**实现原理**　学生列表摘要与详情分开加载。阅读记录保存首次阅读时间、最近阅读时间和最大已读版本。延迟到达的旧版本登记不会降低已读版本。
+
+**实现方法**
+
+1. 学生点击卡片，`noticeDetail()` 获取正文和 `content_revision`。卡片仍展开、通知已发布且详情版本与列表一致时，页面展示正文，再按需要向阅读接口提交 `{ revision }`。
+2. 阅读成功后，页面再次核对展开状态和版本，再更新该行标记和课程未读数。期间列表若更新为新版，旧响应保留新版的更新标记。撤回后移除对应正文缓存。无效版本返回 `400`，当前不可登记时返回 `409`。已归档课程的课程页未读数为零。
+3. 教师点击「已读名单」，按需要比较学生的 `last_seen_revision` 与当前通知修订版本。
+
+## 6. 测试
+
+测试平铺在 `source/008-notices/test/`，以前缀 `server-` 和 `web-` 标识运行层。进入 `source/` 后执行。
+
+```powershell
+node --test "008-notices/test/*.test.js"
+```
+
+### 1. 本模块测试
+
+| 层级 | 测试文件 | 测试内容 |
+| --- | --- | --- |
+| Web | [通知界面与阅读时序](../../source/008-notices/test/web-notice-reading.test.js) | 按钮提交对应状态，重新发布走新建接口。正文返回前收起不登记，列表更新时丢弃旧详情和旧阅读回写，撤回后移除学生卡片。 |
+| Server | [通知管理与排序](../../source/008-notices/test/server-notice-management.test.js) | 教师发布、修改和撤回，学生可见性及课程权限。空请求体和无效方向都返回 `400`，合法移动遵守置顶分组边界。 |
+| Server | [通知详情与版本阅读](../../source/008-notices/test/server-notice-reading.test.js) | 摘要、版本阅读、撤回隐藏、详情返回 `404`，以及重新发布后的独立阅读记录。 |
+| Server | [旧排期迁移](../../source/008-notices/test/server-notice-schedule.test.js) | 取消已到期和未到期的旧排期，草稿保留原内容，已发布记录保持原发布时间。验证接口拒绝新的定时请求。 |
+
+### 2. 浏览器与跨模块测试
+
+| 测试文件 | 测试内容 |
 | --- | --- |
-| routes.js（通知） | 接收通知列表/详情、创建/更新、阅读登记/阅读人、撤回/删除与移动，执行认证角色检查。 |
-| service.js（通知与阅读） | 校验标题正文/图片/发布时间，管理草稿、定时、发布、撤回及正文修订；保存版本阅读并查询读者。 |
-| server.js | 接收请求并分发给对应模块，把处理结果返回前端。 |
-| db.js | 提供数据库连接，支持业务记录的读取和更新。 |
-| maintenance.js | 启动时及每 30 秒触发到期通知发布检查。 |
-| contentOrder.js | 在同一课程及相同置顶状态内调整通知顺序。 |
+| [通知编辑器浏览器测试](../../source/_app/test/browser/markdown-editor.spec.mjs) | 通知复用富文本编辑器，粘贴图片后保存并重新展开正文。 |
+| [富文本图片权限测试](../../source/_shared/test/server-editor-images.test.js) | 私有图片上传、撤回通知的图片访问及课程复制后的访问边界。 |
+| [阅读名单与退选测试](../../source/_shared/test/server-release-guards-cover-assignment-edits-deadline-clearing.test.js) | 学生完成阅读后若退选，教师名单中移除该学生的阅读记录。 |
 
-### 后端接口契约
-
-- `POST /api/courses/:id/notices` 返回 `201` 和通知记录。`PUT /api/notices/:id` 返回更新后的记录，编辑已撤回通知返回 `409`。
-- `POST /api/notices/:id/read` 接收 `revision`，返回 `{ message }`。无效版本返回 `400`，当前不可登记阅读返回 `409`。
-
-## 5. 一次操作怎样经过这些文件
-
-### 编辑和保存通知
-
-1. **CourseNotices.vue** 收集标题、正文、格式、置顶和发布设置，经 **apiRequest.js → server.js → routes.js（通知）** 交给 **service.js（通知与阅读）**。 新建用 `POST /api/courses/:id/notices`，编辑用 `PUT /api/notices/:id`。请求包含 `title`、`content` 和 `content_format` 等字段，成功返回保存后的通知记录。已撤回的通知修改时返回 `409`。
-2. 服务检查教师、课程写权限、标题和正文；HTML 经清洗并检查正文图片引用，再通过 **db.js** 保存。
-3. 已发布通知不能直接改回草稿或定时；已撤回通知不能再编辑。保存失败时显示原因，成功后刷新通知列表。正文变化的版本处理见本节“查看修订历史”。
-
-```mermaid
-flowchart TD
-  N1["CourseNotices.vue / RichTextEditor.vue：编辑通知"]
-  N2["apiRequest.js → server.js → routes.js（通知）"]
-  N3["service.js：检查权限、状态、正文与图片"]
-  N4["db.js：保存草稿或允许的修改"]
-  N5["CourseNotices.vue：刷新通知列表"]
-  N1 -->|"POST 新建 · PUT 保存通知"| N2
-  N2 --> N3
-  N3 --> N4
-  N4 -->|"返回通知记录"| N5
-```
-
-### 立即和定时发布通知
-
-1. **CourseNotices.vue** 选择立即或定时发布，通过通知路由交给 **service.js**。立即发布保存为已发布，定时发布要求有效的未来北京时间。 立即发布用 `status: published`，定时用 `status: scheduled` 与 `scheduled_at`。无效定时时间返回 `400`。`publishDueNotices()` 返回当次发布数量。
-2. 定时通知先存入 **db.js**，由 **maintenance.js** 在启动时及每 30 秒调用到期发布检查，每批最多 100 条，只发布课程仍进行中的通知。
-3. 课程归档会将定时通知改回草稿并清除定时时间，课程恢复不会自动恢复这些定时安排。
-4. 教师刷新后看到实际状态；学生列表只在发布后返回通知摘要。
-
-```mermaid
-flowchart TD
-  N1["CourseNotices.vue：选择立即或定时发布"]
-  N2["apiRequest.js → server.js → routes.js（通知）→ service.js"]
-  N3["db.js：立即发布，或保存未来定时"]
-  N4["maintenance.js：检查到期且课程进行中的定时通知"]
-  N5["service.js：发布到期通知 → 师生列表读取新状态"]
-  N1 -->|"status 和 scheduled_at"| N2
-  N2 --> N3
-  N3 --> N4
-  N4 -->|"publishDueNotices()"| N5
-```
-
-### 置顶、排序、撤回和删除草稿
-
-1. **CourseNotices.vue** 收集相应操作，经 **apiRequest.js** 交给 **routes.js（通知）** 与 **service.js** 检查权限和当前状态。 置顶用 `PUT /api/notices/:id` 传 `pinned`，移动用 `POST /api/notices/:id/move` 传 `direction` 并返回 `{ moved }`，撤回用 `POST /api/notices/:id/withdraw`，删除用 `DELETE /api/notices/:id`。删除非草稿返回 `400`。
-2. 置顶修改展示优先级，移动使用 **contentOrder.js**，只在同一课程、相同置顶状态内交换顺序；这类修改不增加正文版本。
-3. 撤回保留通知和历史，学生之后只见撤回占位，不返回原正文。只有草稿可以删除，定时通知需先改回草稿；已撤回通知不能重新编辑。
-4. 数据库更新后返回结果，教师列表及学生可见状态在刷新时更新。
-
-```mermaid
-flowchart TD
-  N1["CourseNotices.vue：选择置顶、移动、撤回或删除"]
-  N2["apiRequest.js → server.js → routes.js（通知）"]
-  N3["service.js：检查状态<br/>contentOrder.js 处理同置顶范围的移动"]
-  N4["db.js：更新顺序、撤回状态或删除草稿"]
-  N5["页面刷新；学生对撤回项只显示占位"]
-  N1 -->|"PUT 置顶 · POST 移动或撤回"| N2
-  N2 --> N3
-  N3 --> N4
-  N4 -->|"返回 moved 或 message"| N5
-```
-
-### 查看修订历史
-
-1. 教师保存时，**service.js（通知与阅读）** 比较标题、正文和正文格式；这些内容变化会增加 **content_revision** 并保存版本，仅改变置顶等设置不增加版本。
-2. **CourseNotices.vue** 打开修订历史，经 **apiRequest.js** 请求通知详情，服务端检查教师权限并返回版本记录。 教师详情响应包含 `revisions`。内容修改增加 `content_revision`，可据版本号核对选中的正文。
-3. **RichTextContent.vue** 显示选中版本。学生没有看到当前版本时，服务端将该通知计入更新或未读提示。
-
-```mermaid
-flowchart TD
-  N1["CourseNotices.vue：保存标题或正文变化"]
-  N2["service.js：增加正文版本 → db.js 保存修订记录"]
-  N3["CourseNotices.vue：打开历史 → apiRequest.js 请求详情"]
-  N4["routes.js / service.js：返回教师可见版本历史"]
-  N5["RichTextContent.vue：显示选中修订版本"]
-  N1 --> N2
-  N2 --> N3
-  N3 -->|"GET /api/notices/:id"| N4
-  N4 -->|"返回 revisions"| N5
-```
-
-### 阅读通知和更新未读状态
-
-1. **CourseNotices.vue（学生模式）** 经 **apiRequest.js** 读取摘要列表。服务端返回已发布与已撤回通知，撤回项只含占位信息；从未读过标为未读，读过但版本落后标为更新。
-2. 展开已发布通知后，组件单独读取完整详情，成功取得正文后才将实际所见版本提交到阅读接口。 列表为 `GET /api/courses/:id/notices`，详情为 `GET /api/notices/:id`。登记用 `POST /api/notices/:id/read` 提交 `{ revision }`，成功返回 `message`，版本无效返回 `400`。
-3. **service.js** 只接受学生、已发布通知及不大于当前版本的有效版本号，通过 **db.js** 保存首次、最近阅读时间和已见最大版本，避免旧阅读请求抹掉新进度。
-4. 结果返回后更新列表和课程未读数。未读数统计尚未看到当前版本的已发布通知，归档课程未读数为零。
-
-```mermaid
-flowchart TD
-  N1["CourseNotices.vue（学生模式）：读取摘要和未读状态"]
-  N2["apiRequest.js → routes.js（通知）→ service.js"]
-  N3["学生展开 → 单独读取已发布通知正文"]
-  N4["按实际所见版本提交阅读记录 → db.js 保存阅读进度"]
-  N5["CourseNotices.vue（学生模式）：更新标记并通知课程页刷新未读数"]
-  N1 -->|"GET 通知列表和详情"| N2
-  N2 --> N3
-  N3 -->|"POST 阅读 · revision"| N4
-  N4 -->|"返回阅读登记结果"| N5
-```
-
-### 查看学生阅读记录
-
-1. **CourseNotices.vue** 打开阅读名单，经 **apiRequest.js → server.js → routes.js（通知）** 请求读者数据。
-2. **service.js（通知与阅读）** 检查教师与课程权限，读取当前仍在课学生的阅读记录并返回。 返回学生阅读记录数组。每条包括 `username`、`name`、`first_read_at`、`last_read_at` 与 `last_seen_revision`。
-3. 教师列表的已读人数表示已登记阅读的在课学生人数，不要求每个人已看过最新版本；判断更新是否已读需结合所见版本。
-
-```mermaid
-flowchart TD
-  N1["CourseNotices.vue：打开阅读名单"]
-  N2["apiRequest.js → server.js → routes.js（通知）"]
-  N3["service.js：授权并查询在课学生阅读记录"]
-  N4["db.js 返回时间和所见版本 → 页面展示阅读名单"]
-  N1 -->|"GET /api/notices/:id/readers"| N2
-  N2 --> N3
-  N3 -->|"返回 last_seen_revision"| N4
-```
-
-## 6. 想改功能，先看哪个文件
-
-| 想改的内容 | 先看这些文件 |
-| --- | --- |
-| 编辑和保存通知的界面、规则或处理过程 | CourseNotices.vue、RichTextEditor.vue；routes.js（通知）、service.js（通知与阅读） |
-| 立即和定时发布通知的界面、规则或处理过程 | CourseNotices.vue；service.js（通知与阅读）、maintenance.js |
-| 置顶、排序、撤回和删除草稿的界面、规则或处理过程 | CourseNotices.vue；service.js（通知与阅读）、contentOrder.js |
-| 查看修订历史的界面、规则或处理过程 | CourseNotices.vue、RichTextContent.vue；service.js（通知与阅读） |
-| 阅读通知和更新未读状态的界面、规则或处理过程 | CourseNotices.vue（学生模式）；routes.js（通知）、service.js（通知与阅读） |
-| 查看学生阅读记录的界面、规则或处理过程 | CourseNotices.vue；service.js（通知与阅读）、routes.js（通知） |
+教师和学生的简版操作见 [教师通知帮助](../help/teacher-notice.md) 与 [学生通知帮助](../help/student-notice.md)。
 
 ---
 
-返回文档目录 · 查找文件职责
+[返回文档目录](../README.md)

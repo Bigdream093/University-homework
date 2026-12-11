@@ -1,0 +1,13 @@
+课程助手 2.0.0 NAS 后端部署说明
+
+业务容器同时提供网页和 API，默认使用 NAS 的 12345 端口。本方案只运行一个课程助手容器。
+
+联网构建
+1. 解压 course-assistant-2.0.0-nas-build.zip，在解压目录将 .env.example 复制为 .env。设置数据目录、上传目录和 JWT_SECRET。升级时沿用原目录和原密钥，并先停写备份数据库和附件。新装须先创建两个挂载目录并设置至少 32 字节的随机 JWT_SECRET。
+2. 执行 docker compose build。新装时，将 BOOTSTRAP_TEACHER_PASSWORD 注入终端环境，执行 docker compose run --rm --no-deps -e BOOTSTRAP_TEACHER_PASSWORD university-homework node scripts/initialize-teacher.mjs，然后清除临时变量。
+3. 若旧配置由 Nginx 占用同一宿主端口，切换时先停止旧 Compose 项目。运行 docker compose up -d，检查 /api/health 返回 2.0.0，再核对师生登录、课程、成绩和附件。
+
+已有业务镜像
+如果发布目录中有 course-assistant-2.0.0-linux-amd64.tar，可在 NAS 容器管理器中导入，或运行 docker load -i course-assistant-2.0.0-linux-amd64.tar。使用随附的 docker-compose.yml 启动 course-assistant:2.0.0。升级时保留 .env、数据目录和上传目录，外部代理或防火墙也需切到 12345。若已使用受信任的反向代理，按实际代理层数配置 TRUST_PROXY_HOPS；直连默认 0。
+
+Windows 桌面版通过安装包手动分发、安装和更新。浏览器入口连接此 NAS 服务。公网 HTTPS 可复用 NAS 上现有的反向代理。

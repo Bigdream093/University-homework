@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">课程助手</title>
+  <defs>
+    <linearGradient id="tile" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#2854B5"/>
+      <stop offset="1" stop-color="#102850"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#tile)"/>
+  <rect x="14" y="13" width="29" height="34" rx="5" fill="#AEC4F0" transform="rotate(-8 28.5 30)"/>
+  <rect x="20" y="15" width="29" height="36" rx="5" fill="#FFFFFF"/>
+  <path d="M27 25h15m-15 7h11" fill="none" stroke="#2854B5" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="46" cy="46" r="13" fill="#102850"/>
+  <circle cx="46" cy="46" r="10" fill="#5AE3B8"/>
+  <path d="m42 46 3 3 5-6" fill="none" stroke="#102850" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

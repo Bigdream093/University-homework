@@ -1,0 +1,151 @@
+name: 课程助手交付构建
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows_local:
+        description: 构建 Windows 本地安装测试包
+        type: boolean
+        default: false
+      windows_signed:
+        description: 构建 Windows 签名交付包
+        type: boolean
+        default: false
+      nas_image:
+        description: 构建 NAS amd64 业务镜像
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: 源码与浏览器回归
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-regression
+          path: source/test-results/browser-source*
+
+  audit:
+    name: 生产依赖审计
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm audit --omit=dev --audit-level=high --json > "$RUNNER_TEMP/npm-audit.json"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: production-dependency-audit
+          path: ${{ runner.temp }}/npm-audit.json
+
+  browser:
+    name: 独立浏览器入口
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node release/deploy/desktop/scripts/prepare-browser-release.cjs delivery/browser
+          node release/deploy/release-manifest.cjs delivery/browser --targets=browser
+          node release/deploy/release-manifest.cjs delivery/browser --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-entry
+          path: delivery/browser
+          if-no-files-found: error
+
+  windows:
+    name: Windows (${{ matrix.mode }})
+    if: ${{ inputs.windows_local || inputs.windows_signed }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: >-
+          ${{ fromJSON(inputs.windows_local && inputs.windows_signed && '["local", "signed"]'
+          || inputs.windows_local && '["local"]' || '["signed"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 安装构建依赖
+        working-directory: release/deploy/desktop
+        run: |
+          rustup target add x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --no-audit
+      - name: 构建本地安装测试包
+        if: ${{ matrix.mode == 'local' }}
+        run: node release/deploy/desktop/scripts/build-windows.cjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.mode == 'local' }}
+        with:
+          name: windows-local-test
+          path: release/deploy/desktop/src-tauri/target/local/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+      - name: 构建并校验签名交付包
+        if: ${{ matrix.mode == 'signed' }}
+        env:
+          COURSE_ASSISTANT_UPDATE_BASE_URL: ${{ vars.COURSE_ASSISTANT_UPDATE_BASE_URL }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          node release/deploy/desktop/scripts/build-windows.cjs --release delivery/windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node release/deploy/release-manifest.cjs delivery/windows --check
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.mode == 'signed' }}
+        with:
+          name: windows-signed
+          path: delivery/windows
+          if-no-files-found: error
+
+  nas:
+    name: NAS amd64 镜像
+    if: ${{ inputs.nas_image }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 构建并校验业务镜像
+        shell: bash
+        run: |
+          version=$(node -p "require('./source/package.json').version")
+          image="course-assistant:$version"
+          mkdir -p delivery/nas
+          docker build --platform linux/amd64 -t "$image" -f release/deploy/nas/from-source/Dockerfile .
+          docker save -o "delivery/nas/course-assistant-$version-linux-amd64.tar" "$image"
+          node release/deploy/release-manifest.cjs delivery/nas --targets=server
+          node release/deploy/release-manifest.cjs delivery/nas --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-amd64-image
+          path: delivery/nas
+          compression-level: 0
+          if-no-files-found: error

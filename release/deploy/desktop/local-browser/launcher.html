@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,__BRAND_ICON__" />
+    <title>课程助手</title>
+    <style>
+      __THEME_CSS__
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 10vh 1rem 2rem;
+        font: 1rem/1.6 system-ui, sans-serif;
+        color: var(--color-text);
+        background: var(--color-canvas);
+      }
+      main {
+        max-width: 32rem;
+        margin: auto;
+        padding: clamp(1.25rem, 5vw, 2rem);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 1rem;
+        box-shadow: 0 10px 24px var(--color-shadow);
+      }
+      .brand { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+      .brand h1 { margin: 0; font-size: 1.5rem; line-height: 1.3; }
+      .brand small { color: var(--color-text-muted); }
+      label { font-weight: 600; }
+      input {
+        width: 100%;
+        margin: 0.4rem 0 1rem;
+        color: inherit;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border-control);
+      }
+      input, button { font: inherit; padding: 0.55rem 0.85rem; border-radius: 0.5rem; }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      button { border: 1px solid var(--color-primary); cursor: pointer; }
+      button[type='submit'] { color: var(--color-on-primary); background: var(--color-primary); }
+      button[type='submit']:hover { background: var(--color-primary-hover); }
+      button[type='submit']:active { background: var(--color-primary-active); }
+      #restore {
+        color: var(--color-text);
+        background: var(--color-surface);
+        border-color: var(--color-border-control);
+      }
+      #restore:hover { background: var(--color-primary-soft); }
+      :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+      #error { color: var(--color-danger-fg); }
+      #error:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="brand">
+        <img src="data:image/svg+xml,__BRAND_ICON__" width="44" height="44" alt="" />
+        <div><h1>课程助手</h1><small>课程与作业管理</small></div>
+      </header>
+      <form>
+        <label for="server">服务器地址</label>
+        <input id="server" aria-describedby="error" type="text" value="__DEFAULT_SERVER__" required />
+        <div class="actions">
+          <button type="submit">打开课程助手</button>
+          <button type="button" id="restore">恢复默认地址</button>
+        </div>
+        <p role="alert" id="error"></p>
+      </form>
+    </main>
+    <script>
+      const input = document.querySelector('#server')
+      const defaultAddress = input.defaultValue
+      const error = document.querySelector('#error')
+      const storageKey = 'course-assistant-server'
+
+      function serverAddress(value) {
+        try {
+          const address = new URL(value.trim())
+          if (
+            ['http:', 'https:'].includes(address.protocol) &&
+            address.hostname && !address.username && !address.password &&
+            address.pathname === '/' && !address.search && !address.hash &&
+            !address.href.includes('?') && !address.href.includes('#')
+          ) return address.origin
+        } catch {}
+        return null
+      }
+
+      try {
+        const savedAddress = serverAddress(localStorage.getItem(storageKey) || '')
+        if (savedAddress === 'http://nas.local:34567') {
+          localStorage.setItem(storageKey, defaultAddress)
+        } else {
+          input.value = savedAddress || defaultAddress
+        }
+      } catch {}
+
+      document.querySelector('#restore').addEventListener('click', () => {
+        input.value = defaultAddress
+        error.textContent = ''
+        try { localStorage.removeItem(storageKey) } catch {}
+      })
+
+      document.querySelector('form').addEventListener('submit', (event) => {
+        event.preventDefault()
+        const address = serverAddress(input.value)
+        if (!address) {
+          error.textContent = '请输入 HTTP 或 HTTPS 服务器根地址。'
+          return
+        }
+        try { localStorage.setItem(storageKey, address) } catch {}
+        location.assign(address)
+      })
+    </script>
+  </body>
+</html>

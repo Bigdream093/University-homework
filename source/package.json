@@ -1,30 +1,29 @@
 {
   "name": "university-homework",
   "private": true,
-  "version": "1.8.5",
+  "version": "2.0.0",
   "type": "module",
   "workspaces": [
-    "server",
-    "web"
+    "_app/server",
+    "_app/web"
   ],
   "scripts": {
-    "dev": "concurrently -n server,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
-    "build": "npm run check:shared-boundary && npm run build -w web && npm run build:info",
-    "build:info": "node deploy/build-info.cjs",
-    "release:manifest": "node deploy/release-manifest.cjs",
-    "test:release": "node --test test/release.test.cjs",
+    "dev": "npm run dev -w university-homework-server",
+    "build": "npm run check:shared-boundary && npm run build -w university-homework-web && npm run build:info",
+    "build:info": "node ../release/deploy/build-info.cjs",
+    "release:manifest": "node ../release/deploy/release-manifest.cjs",
+    "test:release": "node --test \"../release/deploy/test/*.test.cjs\" \"../release/deploy/test/*.test.js\"",
     "test:tools": "npm run test:release",
-    "verify:backup": "node server/scripts/verify-backup-restore.mjs",
-    "build:desktop": "npm run build --prefix deploy/desktop",
-    "build:desktop:teacher": "npm run build:teacher --prefix deploy/desktop",
-    "build:desktop:student": "npm run build:student --prefix deploy/desktop",
-    "start": "npm run start -w server",
-    "test": "npm run check:shared-boundary && npm run test -w server && npm run test:frontend && npm run test:release",
-    "test:frontend": "npm run lint -w web && npm run format:check -w web && npm run test -w web",
-    "verify": "npm run build -w web && npm run build:desktop",
-    "test:browser": "npm run build && playwright test --config test/playwright.config.mjs",
-    "check:runtime": "node deploy/check-runtime.cjs",
-    "check:shared-boundary": "node test/check-shared-boundary.cjs"
+    "verify:backup": "node _app/server/scripts/verify-backup-restore.mjs",
+    "build:desktop": "node ../release/deploy/desktop/scripts/build-windows.cjs",
+    "start": "npm run start -w university-homework-server",
+    "test": "npm run check:runtime && npm run check:shared-boundary && npm run test -w university-homework-server && npm run test:frontend && npm run test:release",
+    "test:frontend": "npm run lint -w university-homework-web && npm run format:check -w university-homework-web && npm run test -w university-homework-web",
+    "verify": "npm run build",
+    "test:browser": "npm run build && playwright test --config _app/test/playwright.config.mjs",
+    "check:runtime": "node ../release/deploy/check-runtime.cjs",
+    "check:shared-boundary": "node _app/test/check-shared-boundary.cjs",
+    "build:browser": "node ../release/deploy/desktop/scripts/prepare-browser-release.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

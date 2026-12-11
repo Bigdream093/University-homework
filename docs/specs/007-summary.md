@@ -2,213 +2,211 @@
 
 ## 课程成绩计算与导出规则
 
-教师在课程详情页打开「成绩汇总」，设置平时与期末占比、指定期末作业，并选择未交和未评作业的计入方式。系统按课程学生名单顺序汇总成绩，个人作业取学生本人的提交记录，小组作业按该作业的固定成员名单将小组成绩计入各成员。成绩表显示已发布或已关闭且启用「参与评分」的作业。
+教师在课程详情页打开「成绩汇总」。系统按课程学生名单顺序汇总成绩，个人作业取学生本人的提交记录，小组作业按该作业的成员快照将同一份提交结果计入当前名单中的成员。页面展示已发布或已关闭且参与评分的作业。
 
-作业分数按满分折算为百分制，再计算平时、期末和总成绩，三栏均保留 1 位小数。教师可以从成绩单元格进入评分工作区，也可以下载整门课程的成绩汇总或单项作业的提交与评分明细。课程归档后，成绩仍可查阅和导出，成绩设置和批改操作进入只读状态。批改流程见 [006 教师批改](006-grading.md)。
+保存成绩设置时，每门课程须指定一项期末作业。平时占比可为 0% 至 99.9%，期末占比补足至 100%。已定分的作业按满分折算为百分制，再计算平时、期末和总成绩。教师可从成绩表进入评分工作区，也可导出全班成绩。课程归档后可查阅和导出，评分和成绩设置进入只读状态。批改流程见 [006 教师批改](006-grading.md)。
 
 ## 1. 模块功能
 
-1. **配置成绩权重和试算**：设置平时占比、期末作业和缺评计入方式，逐项填写或平均分配平时作业占比，查看试算结果后保存。
-2. **查看课程成绩汇总**：按学号或姓名查找学生，查看个人和小组作业的提交状态、分数及平时、期末和总成绩，可从单元格打开图片预览或评分工作区。
-3. **导出课程和作业成绩表**：从课程汇总页下载全班成绩与计算说明，或从提交管理页下载单项作业的提交和评分明细。
+1. **查看课程成绩汇总**　按学号或姓名筛选学生，查看作业状态、分数和三栏课程成绩，可从成绩单元格预览图片、批改或确认缺交记零。
+2. **配置成绩权重和试算**　指定期末作业，设置课程平时占比，逐项设置或平均分配平时作业占比，核对试算后保存。
+3. **导出课程成绩表**　按课程名单原序下载全班的平时成绩、期末成绩和总成绩。
 
 ## 2. 界面设计
 
-### 1.页面状态与显示规则
+成绩表使用冷灰表头、白色表面和深色分数。导出工作簿采用靛蓝表头与白色表头文字。
 
-以教师打开进行中课程的「成绩汇总」为例。上方工具栏设置期末作业、平时占比和缺评方式，
+### 页面状态与显示规则
 
-第二行提供学生搜索、「仅显示课程成绩」、保存和导出。表格用交替底色和横向分隔线区分学生行。左侧固定学号与姓名，中间逐列显示作业及占比，右侧固定平时、期末和总成绩。
+| 当前状态 | 页面显示与可用操作 |
+| --- | --- |
+| 已有保存设置 | 按保存的设置显示课程成绩，可搜索学生、切换显示范围和导出。 |
+| 设置已修改 | 提示尚未保存。占比合计符合要求时，三栏显示本次试算值。指定期末作业后可保存。 |
+| 正在保存设置 | 按点击保存时的占比提交。等待响应期间继续修改的内容保留在页面，仍待保存。 |
+| 尚未指定期末作业 | 占比合计符合要求时可试算平时成绩。期末栏显示「—」，总成绩显示「待定」，保存设置不可用。 |
+| 平时作业占比合计有误 | 占比对话框显示实际合计、目标和差额，本次设置无法保存。 |
+| 汇总加载或试算失败 | 汇总加载失败可点击「重新加载」。试算失败保留配置输入，可点击「重试预览」。 |
+| 正权重作业尚未定分 | 有已定分的正权重平时作业时，平时成绩标为「暂算」。缺少有效期末分数时，期末显示「—」。所需成绩未齐时，总成绩显示「待定」。 |
+| 期末占 100% | 平时作业占比合计须为 0%，平时栏显示「—」，期末定分后总成绩取期末成绩。 |
+| 课程已归档 | 成绩设置和评分工作区只读，仍可筛选、查阅和按保存的设置导出。 |
 
-[![课程成绩汇总页，显示设置栏、作业成绩矩阵和三栏课程成绩](../assets/screenshots/grading-summary.png)](../assets/screenshots/grading-summary.png)
+### 1. 查看课程成绩汇总
 
-### 查看课程成绩
+上方工具栏设置期末作业、平时占比和各项权重。第二行提供学生搜索、「仅显示课程成绩」、「保存设置」和「导出成绩表」。表格左侧固定学号与姓名，中间按作业显示「期末」或占比标记，右侧固定平时、期末和总成绩。勾选「仅显示课程成绩」后隐藏各作业列。
 
-可用学号或姓名缩小显示范围。默认显示作业明细，表头用「期末」或「占比」标记作业在计算中的用途。勾选「仅显示课程成绩」后，表格只保留学号、姓名、平时成绩、期末成绩和总成绩，取消勾选后恢复作业列。
+![成绩汇总页显示原始作业分、平时暂算、退回待修改与总成绩待定](../assets/screenshots/007-course-summary.png)
 
-| 作业状态           | 成绩单元格显示                                           |
-| ------------------ | -------------------------------------------------------- |
-| 待批改             | 显示「评分」入口和「待批改」                             |
-| 已评分             | 显示「查看评分」和该作业的原始分数，迟交记录带「迟」标记 |
-| 已退回             | 显示「查看退回作业」和「等待学生修改」                   |
-| 未交               | 显示「未交」                                             |
-| 小组作业未分配到组 | 显示「未安排」                                           |
+示例中，甲的作业已全部定分，总成绩为 86.0。乙还有平时作业待批，平时成绩暂算为 84.0，总成绩待定。丙的「场地分析」已确认记 0 分，其余作业仍按页面所示状态处理。
 
-单元格有缩略图时可点击放大。有提交记录时，点击评分或查看入口可进入评分工作区，查阅答案和源文件。保存评分后，汇总页更新对应记录并重新试算。
+| 作业状态 | 成绩单元格显示 |
+| --- | --- |
+| 待批改 | 「评分」和「待批改」。 |
+| 已评分 | 「查看评分」和该作业的原始分数，迟交另标「迟」。 |
+| 已退回 | 「查看退回作业」和「等待学生修改」。 |
+| 个人未交或已安排的小组未交 | 「未交」。进行中课程显示「确认记 0 分」，教师确认后由服务端校验有效截止和提交状态。 |
+| 小组作业未分配到组 | 「未安排」。符合记零条件时可按学生单独确认。 |
+| 缺交已确认记零 | 「已记 0 分」。该项以 0 分和完整权重计入。 |
 
-### 2. 配置成绩权重
+有缩略图时可点击放大。有提交记录时可从评分或查看入口打开工作区，查阅答案和源文件。保存评分或退回后，页面更新对应成绩单元格并重新试算。
 
-教师填写「平时占比」，页面同步显示剩余的期末占比。「期末作业」可从本课程已发布且参与评分的作业中选择。平时成绩的缺评方式有「未交、未评均按 0 分计入」和「未评不计入，未交按 0 分计入」两项。按第二种方式，已交待批改和已退回的作业暂不计入，未交和未安排仍按 0 分计入。
+### 2. 配置成绩权重和试算
 
-[![成绩占比设置对话框，显示每项平时作业的满分、占比和合计](../assets/screenshots/grading-settings.png)](../assets/screenshots/grading-settings.png)
+从本课程已发布或已关闭且参与评分的作业中选择「期末作业」。填写「平时占比」，期末占比自动补足。点击「占比设置」，逐项填写平时作业占**课程总成绩**的百分比，各项合计须等于平时占比。也可点击「平均分配」，将平时占比分配给符合条件的平时作业。点击「完成」关闭对话框，核对主页面的试算后点击「保存设置」。
 
-点击「占比设置」，按每项作业占**课程总成绩**的百分比填写。占比为 0 的作业从成绩计算中略过。可点击「平均分配」，由系统把平时占比分配给已发布的平时作业。点击「完成」关闭对话框，在主页面核对试算值，再点「保存设置」。
+占比对话框按行显示作业名称、满分和占总成绩百分比，下方列出平时作业的占比合计及所选期末作业。
 
-| 当前状态             | 页面显示与可用操作                                           |
-| -------------------- | ------------------------------------------------------------ |
-| 已有保存设置         | 按保存的配置显示成绩，可搜索学生、切换课程成绩视图并导出     |
-| 设置已修改           | 显示未保存提示，三栏成绩随当前设置更新为试算值。占比合计符合要求后可保存 |
-| 平时作业占比合计有误 | 占比对话框提示当前合计与要求的平时占比，「保存设置」不可用   |
-| 试算失败             | 显示错误及「重试预览」，保留本次输入                         |
-| 尚无期末分数         | 未指定期末作业或学生尚无有效期末分数时，期末栏显示「—」。平时或期末只有一项有分数时，总成绩取该项，两项均无分数时显示「—」 |
-| 课程已归档           | 评分工作区只读，成绩设置控件禁用，仍可筛选、查看并按已保存的设置导出 |
+![成绩占比设置对话框显示两项平时作业分别占 20% 和 40%，平时合计为 60%](../assets/screenshots/007-grade-settings.png)
 
-### 3. 导出课程和作业成绩表
+### 3. 导出课程成绩表
 
-| 导出范围 | 按钮位置 | Excel 内容 |
-| --- | --- | --- |
-| 整门课程 | 「成绩汇总」页右上方，与「保存设置」并列 | `课程名-成绩汇总.xlsx` 包含「成绩汇总」「计算说明」两个工作表。成绩表按课程名单原顺序列出姓名、学号和三栏成绩，计算说明列出占比与计入规则 |
-| 单项作业 | 作业的提交管理页右上方，位于「一键下载全部作业」左侧 | `作业名-成绩表.xlsx` 包含小组、学号、姓名、提交状态、提交时间、是否超时、成绩和评语。小组作业按成员逐行导出，也列出未安排进组的学生 |
+点击「导出成绩表」，下载课程名加「-成绩汇总.xlsx」的工作簿。「成绩汇总」工作表依次列出姓名、学号、平时成绩、期末成绩和总成绩。平时成绩缺失时留空，期末和总成绩缺失时写入「—」，实际零分写入数值 0。导出始终使用完整名单，页面的关键词和视图切换只影响当前显示。
 
-课程导出时若有未保存的设置，系统会先校验并保存，通过后再生成 Excel。课程导出包含完整名单，页面搜索只筛选当前显示的行。单项作业的入口见下图。
+![勾选仅显示课程成绩后保留学号、姓名和三栏成绩，右上方可导出成绩表](../assets/screenshots/007-course-grades-only.png)
 
-[![提交管理页右上方的单项作业「导出成绩表」按钮](../assets/screenshots/006-submission-list.png)](../assets/screenshots/006-submission-list.png)
-
-## 3. 前端有哪些文件
-
-课程成绩页组合规则设置、名单成绩表和批改入口。单作业 Excel 从教师提交管理页发起。
+## 3. 前端
 
 ### 文件关系图
 
 ```mermaid
 flowchart TD
-  S["CourseSummary.vue · 成绩汇总"] --> G["CourseGradeSettings.vue / useGradeSettings.js · 配置和试算"]
-  S --> T["CourseGradeTable.vue · 名单成绩矩阵"]
-  S --> C["useCourseSummary.js · 加载、保存和课程 Excel"]
-  T --> W["useSummaryWorkspace.js · 定位提交并准备预览"]
-  W -->|"打开工作区"| B["006 Grading · GradeWorkspace.vue"]
-  B -->|"保存后更新单元格并试算"| S
-  A["006 Grading · AssignmentSubmissions.vue"] --> E["useAssignmentDownloads.js · 导出单作业 Excel"]
+  C["TchCourseview.vue · 课程详情"] -->|"挂载"| S["CourseSummary.vue · 成绩汇总"]
+  S -->|"渲染"| T["CourseGradeTable.vue · 成绩表"]
+  S -->|"渲染"| G["CourseGradeSettings.vue · 占比设置"]
+  S -->|"渲染"| B["GradeWorkspace.vue · 批改工作区"]
+  S -->|"调用"| D["useCourseSummary.js · 汇总与导出"]
+  S -->|"调用"| W["useSummaryWorkspace.js · 提交明细与回写"]
+  D --> P["useGradeSettings.js · 设置草稿与试算"]
+  D --> I["useSummaryPreviews.js · 图片票据"]
 ```
 
-### 文件职责对照
+**文件关系说明**
 
-| 文件名 | 主要实现的功能 |
-| --- | --- |
-| CourseSummary.vue | 组合权重设置、学生成绩表、共用评分工作区、看图和下载，把操作转交各行为逻辑。 |
-| CourseGradeSettings.vue | 展示平时占比、期末作业、缺评方式和权重对话框，提供平均分配、保存与导出按钮。 |
-| CourseGradeTable.vue | 按名单显示各作业状态/分数、平时/期末/总成绩及预览，提供查看评分入口。 |
-| useCourseSummary.js | 加载名单成绩、保留未保存设置、筛选显示、保存配置、导出前先保存、评分后刷新。 |
-| useGradeSettings.js | 维护已保存设置和草稿，防抖调用后端试算/平均分配，忽略旧响应，失败可重试。 |
-| useSummaryPreviews.js | 去重分批申请票据、缓存期限、写回单元格图片，课程切换时使旧票据结果失效。 |
-| useSummaryWorkspace.js | 由学生×作业单元格定位具体提交，读取详细答案，准备预览，评分后修补行与汇总。 |
-| contracts.js | 由 useCourseSummary.js 调用 validateCourseSummary()，检查汇总配置、作业和学生单元格。 |
-| GradeWorkspace.vue（006） | 接收 Summary 定位的提交，评分或退回后通知课程成绩页更新。 |
-| useAssignmentDownloads.js（006） | 提供提交管理页的 exportAssignmentGrades() 入口，请求单作业 Excel。 |
-| apiRequest.js | 发送请求、附带登录凭证，接收结果并处理登录失效。 |
+1. **查看和设置成绩**　课程详情传入课程编号和只读状态。`useCourseSummary.js` 加载、筛选和导出成绩，并申请表格首张预览图的票据。`useGradeSettings.js` 保留配置草稿并请求试算。
+2. **从成绩表进入批改**　点击表格中的评分入口，`CourseGradeTable.vue` 发出 `workspace` 事件。`CourseSummary.vue` 调用 `openWorkspace()`，由 `useSummaryWorkspace.js` 加载提交明细并准备图片，再显示 006 的工作区。
+3. **保存批改后更新成绩**　工作区发出 `saved` 事件，`CourseSummary.vue` 先调用汇总工作区逻辑更新对应单元格，再请求重新试算。同一小组提交涉及的成员行一并更新。
 
-### 前端接口契约
+### 常见文件和功能
 
-- 试算和汇总分别走 `grade-preview` 和 `summary`，前端用当前课程及输入快照核对响应后再更新界面。
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| `_shared` | [TchCourseview.vue](../../source/_shared/web/pages/TchCourseview.vue) | `summary` 页签 | 挂载成绩汇总页，传入课程与归档状态。 |
+| 007 所属 | [CourseSummary.vue](../../source/007-summary/web/components/CourseSummary.vue) | `onWorkspaceSaved()`、`downloadWorkspaceFile()` | 组合设置、成绩表和评分工作区，批改保存后触发试算，转交源文件下载。 |
+| 007 所属 | [CourseGradeSettings.vue](../../source/007-summary/web/components/CourseGradeSettings.vue) | `weight`、`distribute` | 编辑平时作业占比，显示合计和差额，转交平均分配。 |
+| 007 所属 | [CourseGradeTable.vue](../../source/007-summary/web/components/CourseGradeTable.vue) | `openWorkspace()`、`absence-zero` | 展示作业状态、缩略图和三栏课程成绩，发出批改或记零请求。 |
+| 007 所属 | [useCourseSummary.js](../../source/007-summary/web/behaviors/useCourseSummary.js) | `load()`、`saveConfig()`、`markAbsenceZero()`、`exportExcel()` | 请求汇总、筛选名单、确认缺交记零和导出。同一课程刷新保留占比草稿，切换课程时清除上一门课程的数据与草稿。 |
+| 007 所属 | [useGradeSettings.js](../../source/007-summary/web/behaviors/useGradeSettings.js) | `syncSaved()`、`previewNow()`、`distributeEvenly()` | 保存设置快照，防抖请求试算，通过课程、输入和请求序号核对响应。 |
+| 007 所属 | [useSummaryPreviews.js](../../source/007-summary/web/behaviors/useSummaryPreviews.js) | `redeemTickets()`、`applyTickets()`、`clearTickets()` | 去重并分批申请图片票据，复用有效票据，阻止旧请求写回。 |
+| 007 所属 | [useSummaryWorkspace.js](../../source/007-summary/web/behaviors/useSummaryWorkspace.js) | `openWorkspace()`、`patchSavedRow()` | 获取个人或小组提交明细，批改后更新同一提交涉及的单元格。 |
+| 006 教师批改 | [contracts.js](../../source/006-grading/web/contracts.js)、[GradeWorkspace.vue](../../source/006-grading/web/components/GradeWorkspace.vue) | `validateCourseSummary()`、`saved` | 校验汇总响应，共用评分工作区并在保存后通知汇总页。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js)、[useDownload.js](../../source/_shared/web/shared/files/download/useDownload.js)、[DownloadHistory.vue](../../source/_shared/web/shared/files/download/DownloadHistory.vue) | API 客户端、`start()`、「查看已下载」 | 浏览器凭下载票据取文件，支持成绩表原生下载的 Windows 客户端可管理并查看下载记录。 |
 
-## 4. 后端有哪些文件
-
-后端负责课程成绩汇总、配置试算与保存，以及课程和单作业 Excel 输出。
+## 4. 后端
 
 ### 文件关系图
 
 ```mermaid
 flowchart TD
-  I["server.js · 分发请求"] --> S["summaryRoutes.js · 汇总、配置及课程 Excel"]
-  I --> E["exportRoutes.js · 单作业 Excel"]
-  S --> SS["summaryService.js · 读取名单和提交、计算汇总"]
-  SS --> G["gradeRules.js · 配置及成绩计算"]
-  SS --> D["db.js · 读取与保存配置"]
-  E --> Q["submissionQueries.js · 读取教师提交行"]
-  S --> W["workbook.js · 生成 Excel"]
-  E --> W
+  A["server.js · 挂载路由"] --> R["summaryRoutes.js · 四个成绩入口"]
+  R -->|"校验课程权限"| X["access.js · 读取与写入权限"]
+  R -->|"汇总、试算、保存"| S["summaryService.js · 课程成绩服务"]
+  R -->|"用汇总结果生成 Excel"| W["workbook.js · 工作表与下载"]
+  S -->|"读写数据"| D["db.js · 名单、提交和配置"]
+  S -->|"校验权重与计算成绩"| G["gradeRules.js · 计算规则"]
 ```
 
-### 文件职责对照
+**文件关系说明**
 
-| 文件名 | 主要实现的功能 |
+1. **权限**　四个入口均先验证教师身份和课程权限，其中保存配置要求课程写权限。
+2. **汇总和导出**　两者共用 `courseSummary()`，按名单顺序计算三栏成绩。精简视图保留三栏成绩并返回空的作业单元格。导出时，路由将汇总结果交给 `workbook.js` 生成 Excel。
+3. **试算和保存**　试算用本次拟议的设置算成绩。保存时独立核对比例、作业归属和权重合计，再在事务内写入课程占比、作业权重和期末标记。
+
+### 常见文件和功能
+
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 007 所属 | [summaryRoutes.js](../../source/007-summary/server/summaryRoutes.js) | `GET /api/courses/:id/summary` | 返回 `{ config, assignments, students }`。带 `?view=course-grades` 时保留三栏成绩，学生的 `cells` 为空对象。 |
+| 007 所属 | [summaryRoutes.js](../../source/007-summary/server/summaryRoutes.js) | `POST /api/courses/:id/grade-preview` | 只读试算或平均分配，返回配置、各项权重、合计和学生试算结果。 |
+| 007 所属 | [summaryRoutes.js](../../source/007-summary/server/summaryRoutes.js) | `PUT /api/courses/:id/grade-config` | 要求课程写权限，保存后返回 `{ message, config }`。 |
+| 007 所属 | [summaryRoutes.js](../../source/007-summary/server/summaryRoutes.js)、[workbook.js](../../source/007-summary/server/workbook.js) | `GET /api/courses/:id/summary/export`、`styledWorksheet()`、`sendWorkbook()` | 复用汇总结果，按名单原序生成含五列成绩数据的单工作表 Excel。 |
+| 007 所属 | [summaryService.js](../../source/007-summary/server/summaryService.js) | `courseSummaryData()`、`courseSummary()`、`previewCourseGrades()`、`saveGradeConfig()` | 查找名单、作业快照、提交及缺交记录，计算三栏成绩并事务保存配置。 |
+| `_shared` | [gradeRules.js](../../source/_shared/server/shared/business/gradeRules.js) | `dailyWeightSum()`、`previewGradeSettings()`、`computeScores()` | 校验权重，平均分配平时占比，将原始分折算为百分制并计算三栏成绩。 |
+| `_shared` | [access.js](../../source/_shared/server/shared/business/access.js)、[groupMembers.js](../../source/_shared/server/shared/business/groupMembers.js) | `courseAccess()`、`assignmentGroupMembersForAssignments()` | 校验课程权限，读取作业成员快照。 |
+| 006 教师批改 | [gradingApi.js](../../source/006-grading/server/gradingApi.js)、[gradingService.js](../../source/006-grading/server/gradingService.js) | `GET /api/courses/:id/students/:sid/submissions`、`POST /api/assignments/:id/absence-zero` | 提供学生提交详情，校验主体、截止时间和提交记录后写入缺交记零。 |
+| `_app` | [server.js](../../source/_app/server/src/server.js)、[db.js](../../source/_app/server/src/database/db.js) | `app.use()`、`db.prepare()`、`db.transaction()` | 在 `/api` 下挂载路由，读写业务数据并提交成绩配置事务。 |
+
+## 5. 操作指南
+
+### 1. 查看课程成绩汇总
+
+**实现原理**　课程汇总按学生名单与作业顺序组织。个人作业按学生读取提交，小组作业按作业成员快照归入各成员。三栏课程成绩由服务端计算。
+
+**实现方法**
+
+1. 在课程详情选择「成绩汇总」。`load()` 请求课程汇总，校验配置、作业和学生记录后更新成绩表。输入学号或姓名可搜索名单，勾选「仅显示课程成绩」时请求精简视图。
+2. 点击缩略图可看大图。点击「评分」「查看评分」或「查看退回作业」时，`openWorkspace()` 从该单元格定位提交，查询指定学生与作业的详情。工作区保存后，`patchSavedRow()` 更新对应单元格，页面再请求试算。批改规则见 [006 教师批改](006-grading.md)。
+3. 对「未交」或「未安排」点击「确认记 0 分」。有作业小组的未交记录按整组确认，未安排到组的学生可单独确认。服务端要求已过该主体的有效截止时间。无截止时间的作业须先关闭。记零成功后重新加载汇总。
+
+### 2. 配置成绩权重和试算
+
+**实现原理**　作业百分制成绩为「原始分 ÷ 满分 × 100」。平时成绩为「已定分的正权重平时作业的百分制成绩 × 各项占比」之和，再除以已定分项的权重之和。待批改、已退回、未交或未安排的正权重平时作业先略过，已有分数时标为「暂算」。缺交确认记零后，以 0 分计入该项全部权重。期末作业定分且所需的平时作业全部定分后，按课程平时、期末占比合成总成绩。三栏计算保留中间精度，最后保留一位小数。
+
+**实现方法**
+
+1. 选择「期末作业」并填写「平时占比」。在「占比设置」中编辑各项占比，或点击「平均分配」。`previewNow()` 将期末作业编号、课程占比和各项权重发给试算接口。服务端按作业顺序分配平均值及 0.1 个百分点的余量。
+2. 点击「完成」后核对成绩。例如平时占 60%，两项平时作业分别占 20% 和 40%，百分制成绩为 80 和 90，平时成绩显示 86.7。期末占 40%，期末待批改时总成绩待定，期末确认记 0 分时总成绩为 52.0，期末得到百分制 85 分时总成绩为 86.0。
+3. 点击「保存设置」。`saveConfig()` 先校验期末作业及平时权重合计，再提交配置。更换期末作业时，原期末作业回到平时作业范围，须一并校验权重。已指定的期末作业须先更换，才能删除或取消「参与评分」。
+
+### 3. 导出课程成绩表
+
+**实现原理**　导出复用课程汇总的名单顺序与成绩计算规则，以已保存的配置生成 Excel。
+
+**实现方法**
+
+1. 点击「导出成绩表」。进行中课程有未保存设置时，`exportExcel()` 先校验并保存。保存成功后继续下载，失败则保留输入。归档课程直接使用已保存设置。
+2. 汇总页使用与作业附件共用的 `useDownload()`。浏览器版向 `POST /api/downloads/ticket` 申请 `course-summary` 凭证，再交给浏览器下载。支持成绩表原生下载的 Windows 客户端直接调用 `GET /api/courses/:id/summary/export`，完成后可在「查看已下载」中定位文件。旧 Windows 客户端使用凭证下载。
+3. 服务端在下载时核验教师的课程访问权限，两条入口调用同一个 `sendCourseSummary()`，按完整名单生成课程名加「-成绩汇总.xlsx」的文件。
+
+## 6. 测试
+
+在 `source/` 下运行 `source/007-summary/test/` 中的测试。
+
+```powershell
+node --test "007-summary/test/*.test.js"
+```
+
+### 1. 前端
+
+| 测试文件 | 测试内容 |
 | --- | --- |
-| summaryRoutes.js | 汇总读取、只读试算、保存占比权重和汇总 Excel 输出，执行教师/课程授权。 |
-| summaryService.js | 按 `counts_toward_grade = 1` 读取作业，再映射个人/小组提交和未交标记。汇总、试算与课程导出共享该范围，保存配置时也校验期末作业和权重归属。 |
-| exportRoutes.js | 按个人或小组展开成员生成作业成绩明细，补未安排学生，输出 Excel。 |
-| workbook.js | 创建 ExcelJS 工作簿、设置表头/样式，安全命名并发送下载响应。 |
-| gradeRules.js | 校验分数与权重、平均分配权重、折算百分制、计算平时/期末/总成绩和舍入结果。 |
-| server.js | 接收请求并分发给对应模块，把处理结果返回前端。 |
-| db.js | 提供数据库连接，支持业务记录的读取和更新。 |
-| access.js | 检查课程或作业的访问与写入权限，识别个人或小组主体。 |
-| submissionQueries.js | 提供个人或小组提交、教师行及学生明细查询，供批改和导出复用。 |
+| [汇总接口契约](../../source/007-summary/test/web-summary-contracts.test.js) | 区分有效零分、未交、未安排和格式错误的已评分记录。 |
+| [汇总加载失败与重试](../../source/007-summary/test/web-summary-error-shows-retry.test.js) | 异常响应显示重试入口，重试成功后恢复成绩表。 |
+| [汇总图片票据](../../source/007-summary/test/web-summary-preview-tickets.test.js) | 分批签发并回填图片票据，复用有效缓存，防止旧响应覆盖。 |
+| [平均分配精度](../../source/007-summary/test/web-twenty-items-split-one-percent.test.js) | 20 项作业分配 1% 平时占比，每次按 0.1 个百分点分配并核对合计。 |
+| [刷新保留权重草稿](../../source/007-summary/test/web-refresh-keeps-unsaved-weights.test.js) | 刷新汇总数据后保留未保存的占比草稿。 |
+| [占比校验、保存并发和导出顺序](../../source/007-summary/test/web-weight-mismatch-blocks-save-export-saves-first.test.js) | 导出前先保存设置。浏览器版申请下载凭证，Windows 版调用原生下载。保存期间继续修改时保留新的草稿。 |
+| [配置保存失败](../../source/007-summary/test/web-config-save-failure-blocks-export.test.js) | 保存失败时中止导出，保留输入并恢复按钮。 |
+| [从成绩单元格进入批改](../../source/007-summary/test/web-cell-opens-workspace-and-updates-total.test.js) | 按学生和作业定位提交，保存评分后即时更新总成绩。 |
+| [批改工作区局部更新](../../source/007-summary/test/web-workspace-updates-row-in-place.test.js) | 局部写回成绩并前往下一份提交，保持当前汇总数据。 |
 
-### 后端接口契约
+### 2. 服务端
 
-- `GET /api/courses/:id/summary` 返回 `{ config, assignments, students }`。勾选「仅显示课程成绩」时发送 `?view=course-grades`，每名学生仍有三栏成绩，作业单元格返回空对象。`POST /api/courses/:id/grade-preview` 返回试算结果。`PUT /api/courses/:id/grade-config` 成功返回 `{ message, config }`。
-- `GET /api/courses/:id/summary/export` 下载课程成绩汇总表，`GET /api/assignments/:id/export` 下载单作业成绩明细。
-
-## 5. 一次操作怎样经过这些文件
-
-### 配置成绩权重和试算
-
-1. **CourseGradeSettings.vue** 收集设置，**useGradeSettings.js** 保留未保存草稿，防抖发送试算；平均分配也请求服务端。**summaryRoutes.js** 调用 **summaryService.js** 和 **gradeRules.js** 只读计算，不写库。 试算提交 `daily_ratio`、`final_ratio`、`final_assignment_id` 与 `weights` 等设置。保存用 `PUT /api/courses/:id/grade-config`，返回 `{ message, config }`，比重或配置不合法时返回 `400`。
-2. 平时、期末占比均为 0—100，按一位小数校验合计为 100；期末作业须属于本课程、已发布或已关闭，并参与评分。参与评分的非草稿、非期末作业权重合计须等于平时占比，未提交的新权重沿用库中值。若在 004 关闭已选期末作业的「参与评分」，其期末标记会清除。平时权重合计变化后，教师可在此重新分配权重。
-3. **useGradeSettings.js** 核对课程、输入快照和请求序号后回填结果，失败保留草稿并支持重试。**useCourseSummary.js** 保存时再次校验，后端在事务中写入课程配置、作业权重和期末标记。
-4. 归档课程可以读取和导出，但保存配置需要课程写权限。试算成功不等于设置已保存，保存失败时保留输入。
-
-```mermaid
-flowchart TD
-  N1["CourseGradeSettings.vue → useGradeSettings.js：修改设置"]
-  N2["apiRequest.js → summaryRoutes.js：请求试算或平均分配"]
-  N3["summaryService.js / gradeRules.js：只读计算"]
-  N4["核对当前输入后显示试算 → 教师保存"]
-  N5["useCourseSummary.js → summaryRoutes.js：校验并事务保存配置"]
-  N1 -->|"POST /api/courses/:id/grade-preview"| N2
-  N2 --> N3
-  N3 --> N4
-  N4 -->|"PUT grade-config"| N5
-```
-
-### 查看课程成绩汇总
-
-1. **CourseSummary.vue** 通过 **useCourseSummary.js** 读取汇总，后端 **summaryRoutes.js → summaryService.js** 按名单原序组织学生，并只读取参与评分的作业。小组成绩映射到当前名单中的快照成员，**contracts.js** 检查返回结构。 接口返回 `{ config, assignments, students }`，无权访问或响应校验失败时显示加载错误。
-2. **gradeRules.js** 将作业得分除以满分再乘 100，平时成绩取参与作业的加权平均。草稿、非正权重及无效满分不参与；分母为零时为空。
-3. 缺评按零分模式把未交、未安排、已交未评和已退回都纳入权重；跳过未评模式只跳过已交未评和已退回，未交和未安排仍按零分。期末取指定作业已评分的百分制成绩。
-4. 平时和期末都有值时按课程占比合成总成绩；只有一项有值时采用该项，均无值时为空。计算保留未舍入值，展示一位小数。
-5. **CourseGradeTable.vue** 显示矩阵并可进入工作区。当前汇总中，没有对应分组提交单元格时使用未安排占位，包括已分组但该组尚无提交；独立未交记零标记只合并到没有已有单元格的位置。
-6. 从成绩单元格打开批改时，**useSummaryWorkspace.js** 定位提交并读取详细答案，**useSummaryPreviews.js** 准备图片票据。**GradeWorkspace.vue** 保存后，**CourseSummary.vue** 更新对应学生的单元格并重新试算。批改步骤见 [006 教师批改](006-grading.md)。
-
-```mermaid
-flowchart TD
-  N1["CourseSummary.vue → useCourseSummary.js：读取课程汇总"]
-  N2["apiRequest.js → server.js → summaryRoutes.js"]
-  N3["summaryService.js：按名单映射个人、小组和未交记录"]
-  N4["gradeRules.js：折算分数并计算平时、期末和总成绩"]
-  N5["contracts.js 校验 → CourseGradeTable.vue 显示矩阵"]
-  N1 -->|"GET /api/courses/:id/summary"| N2
-  N2 --> N3
-  N3 --> N4
-  N4 -->|"config、assignments、students"| N5
-```
-
-### 导出课程和作业成绩表
-
-1. 课程导出由 **useCourseSummary.js** 发起：非只读状态下若有未保存设置，先保存成功再导出，保存失败就停止。归档课程直接按已保存配置导出。
-2. **summaryRoutes.js** 从数据库重算汇总，使用 **workbook.js** 生成“成绩汇总”和“计算说明”工作表，保留名单顺序，按课程汇总的同一作业范围导出，读取时省略预览图。
-3. 单作业导出由 **useAssignmentDownloads.js** 请求 **exportRoutes.js**，按个人或小组展开成员行，并补充未安排学生。单作业导出通过 `listAssignmentRows()` 查询提交行，独立未交记零标记不并入明细。
-4. 工作簿通过 **workbook.js** 设置表头、安全文件名并发送；页面显示下载或失败结果。 课程和单作业接口均返回 Excel 附件。作业不存在时返回 `404`，页面显示下载失败原因。
-
-```mermaid
-flowchart TD
-  N1["课程汇总或单作业页面：点击导出"]
-  N2["课程汇总有未保存设置时 → useCourseSummary.js 先保存"]
-  N3["summaryRoutes.js 或 exportRoutes.js：读取数据库结果"]
-  N4["summaryService.js 或教师提交查询 → workbook.js 生成 Excel"]
-  N5["页面下载成绩表或显示失败原因"]
-  N1 --> N2
-  N2 -->|"GET 课程或作业导出"| N3
-  N3 --> N4
-  N4 -->|"Excel 文件"| N5
-```
-
-## 6. 想改功能，先看哪个文件
-
-| 想改的内容 | 先看这些文件 |
+| 测试文件 | 测试内容 |
 | --- | --- |
-| 配置成绩权重和试算的界面、规则或处理过程 | CourseGradeSettings.vue、useGradeSettings.js、useCourseSummary.js；summaryRoutes.js、summaryService.js、gradeRules.js |
-| 查看课程成绩汇总的界面、规则或处理过程 | CourseSummary.vue、CourseGradeTable.vue、useCourseSummary.js、contracts.js；summaryService.js、gradeRules.js |
-| 导出课程和作业成绩表的界面、规则或处理过程 | useCourseSummary.js、useAssignmentDownloads.js；summaryRoutes.js、exportRoutes.js、workbook.js |
+| [成绩计算](../../source/007-summary/test/server-grade-calculation.test.js) | 7 个用例覆盖满分折算、加权、小数权重、最终舍入、待批暂算、确认零分、草稿及无效项、期末占 100% 和空课程。 |
+| [期末作业与缺交记零](../../source/007-summary/test/server-final-assignment-weights.test.js) | 更换期末后重新校验权重，拒绝取消期末或将期末占比设为零。小组未交与未安排学生分别确认记零。 |
+| [试算与正式成绩规则](../../source/007-summary/test/server-grade-preview-matches-final-rules-without-computing-discarded.test.js) | 试算与同配置下正式规则一致，使用本次权重计算，不写入数据库。 |
+| [汇总、重新评分与 Excel 导出](../../source/007-summary/test/server-grade-summary-config-validation-weighted-scores-regrade-export.test.js) | 权重与期末作业校验、学生访问限制、成绩暂算与重新评分、按名单原序生成工作簿。 |
+| [原始分范围](../../source/007-summary/test/server-grading-input-validation-shares-inclusive-score-range-rejects.test.js) | 接受包含零分和满分的有效区间，拒绝空白及超范围输入。 |
+| [缺交标记合并](../../source/007-summary/test/server-absence-zero-merged-per-subject.test.js) | 按个人及小组主体将缺交标记合并为零分。 |
+| [作业应交人数快照](../../source/007-summary/test/server-expected-count-snapshot-wins.test.js) | 存在应交人数快照时优先使用该值。 |
+| [应交与提交数统计](../../source/007-summary/test/server-expected-count-versus-submission-count.test.js) | 分别统计应交人数与提交数，验证测试账号的排除规则。 |
+| [测试账号统计口径](../../source/007-summary/test/server-test-accounts-excluded-from-expected-count.test.js) | 测试账号不计入应交人数，核对其在筛选计数中的处理。 |
+| [分页整数与上限](../../source/007-summary/test/server-bounded-int-falls-back-and-clamps.test.js)、[业务常量](../../source/007-summary/test/server-constants-table-replaces-inline-limits.test.js) | 非法值回退、超限值截断，以及成对声明的分页默认值与上限。 |
+| [追加模式打包](../../source/007-summary/test/server-append-mode-keeps-every-uploaded-file-package-zip-contains-all.test.js)、[追加版本列表](../../source/007-summary/test/server-submissions-list-exposes-every-append-mode-file-first-latest.test.js) | 追加模式保留并打包各文件版本，列表按版本展示且可分别下载。 |
+| [覆盖模式打包](../../source/007-summary/test/server-overwrite-mode-removes-replaced-physical-file-zip-contains-one.test.js) | 清理被替换的文件，ZIP 只包含可用的新版本。 |
+| [在线作答下载和打包](../../source/007-summary/test/server-online-content-submissions-listed-download-as-txt-package-as.test.js) | 在线答案出现在提交列表，可下载为 TXT，也可包含在作业 ZIP 中。 |
+
+教师操作见 [成绩汇总帮助](../help/teacher-summary.md)。共用批改流程和归档只读的覆盖见 [006 教师批改](006-grading.md#6-测试)。
 
 ---
 

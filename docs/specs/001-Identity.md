@@ -1,10 +1,8 @@
 # 001 · 账号与身份信息
 
-## 账号与登录规则
+## 1. 模块功能
 
 教师和学生共用登录入口，分别使用工号和学号。服务端验证账号和密码，登录成功后按账号角色进入对应的课程列表。连续登录失败会触发限流。页面刷新后可恢复有效会话，会话失效时返回登录页并记下原页面，便于重新登录后继续操作。修改密码后须使用新密码登录。
-
-## 1. 模块功能
 
 1. **登录**　客户端接受教师和学生登录。服务端核对账号和密码，登录成功后按服务端返回的账号角色进入对应课程列表。
 2. **登录失败限流**　输错多次后暂停重试，等待达到 2 分钟时显示倒计时。
@@ -18,27 +16,31 @@
 
 ## 2. 界面设计
 
-### 页面状态与显示规则
-
-以第 1 项的普通登录页为基准。对照时看三个位置：登录表单、登录后的顶栏、登录成功后进入的页面。
-
-| 当前状态 | 表单或顶栏 | 提交结果与去向 |
-| --- | --- | --- |
-| 未登录或主动退出 | 显示账号和密码表单 | 登录后进入角色对应的课程列表，或回到有效的返回地址 |
-| 登录失败 | 表单显示错误提示，短暂等待结束后可再次尝试 | 仍停留在登录页 |
-| 达到限流上限 | 登录按钮显示倒计时，等待期间不可提交 | 倒计时结束后恢复登录按钮 |
-| 有效会话下刷新 | 保留已登录的顶栏身份和当前受保护页面 | 页面重新向服务端加载数据 |
-| 凭证失效 | 从受保护页面回到登录表单 | 记录原地址，重新登录后按权限返回 |
-| 登录中修改密码成功 | 修改密码页返回登录表单 | 用新密码重新登录 |
-| 桌面端已有保存凭据 | 自动填表并勾选「记住账号和密码」，显示清除入口 | 用户仍需主动登录。手动清除后密码框清空，清除入口收起 |
-
-网页登录表单也供教师和学生共用。角色差异主要体现在登录后的导航和可访问页面。登录页样式按第 1 项查看，教师和学生课程页的差异见 [002 课程管理](002-Courses.md)。
+登录与登录后的顶栏共用新图标和「课程助手 · 课程与作业管理」标识。登录品牌区使用深靛蓝，登录操作使用靛蓝实底。
 
 ### 1. 登录
 
 ![登录页面](../assets/screenshots/001-auth-login.png)
 
 **LoginView.vue** 负责账号、密码、登录按钮和错误提示。教师工号和学生学号使用同一个登录表单，登录帮助可切换教师和学生说明。
+
+### 页面状态与显示规则
+
+以第 1 项的普通登录页为基准：登录表单、登录后的顶栏、登录成功后进入的页面。
+
+| 当前状态           | 表单或顶栏                                     | 提交结果与去向                                       |
+| ------------------ | ---------------------------------------------- | ---------------------------------------------------- |
+| 未登录或主动退出   | 显示账号和密码表单                             | 登录后进入角色对应的课程列表，或回到有效的返回地址   |
+| 登录失败           | 表单显示错误提示，短暂等待结束后可再次尝试     | 仍停留在登录页                                       |
+| 达到限流上限       | 登录按钮显示倒计时，等待期间不可提交           | 倒计时结束后恢复登录按钮                             |
+| 有效会话下刷新     | 保留已登录的顶栏身份和当前受保护页面           | 页面重新向服务端加载数据                             |
+| 凭证失效           | 从受保护页面回到登录表单                       | 记录原地址，重新登录后按权限返回                     |
+| 登录中修改密码成功 | 修改密码页返回登录表单                         | 用新密码重新登录                                     |
+| 桌面端已有保存凭据 | 自动填表并勾选「记住账号和密码」，显示清除入口 | 用户仍需主动登录。手动清除后密码框清空，清除入口收起 |
+
+网页登录表单也供教师和学生共用。角色差异主要体现在登录后的导航和可访问页面。登录页样式按第 1 项查看，教师和学生课程页的差异见 [002 课程管理](002-Courses.md)。
+
+
 
 ### 2. 登录失败限流
 
@@ -112,22 +114,17 @@ flowchart TD
 
 ### 常见文件和功能
 
-| 文件 | 方法 | 作用 |
-| --- | --- | --- |
-| [main.js](../../source/web/src/main.js) | `start()` | 加载公开配置并挂载应用。加载失败时提供「重新连接」按钮，点击后再次执行。 |
-| [LoginView.vue](../../source/web/src/modules/auth/LoginView.vue) | `login()` | 提交账号和密码。成功时保存会话，按服务端返回的账号角色选择默认课程列表；失败时显示提示。 |
-| [ChangePasswordView.vue](../../source/web/src/modules/auth/ChangePasswordView.vue) | `save()` | 校验两次新密码，提交改密，成功后清除对应会话并返回登录页。 |
-| [userSession.js](../../source/web/src/shared/base/session/userSession.js) | `initializeSession()` | 打开或刷新页面时，从浏览器读回已保存的登录信息。同一浏览器的其他标签页登录或退出时，这个页面也会同步登录状态。 |
-|   | `readSession()` | 返回当前会话 `{ token, user }` 或 `null`。 |
-|   | `saveSession(token, user)` | 校验并保存登录凭证和用户资料。 |
-|   | `clearSession(expected?)` | 点「退出」时，清除当前登录状态。系统发现某次登录已失效时，只清除那次登录。如果你已经通过其他渠道重新登录，就继续保持登录。 |
-| [apiRequest.js](../../source/web/src/shared/base/api/apiRequest.js) | `loadClientPolicy()` | 请求并校验公开配置，更新页面共用的 `clientPolicy`。 |
-|   | `handleApiResponseError(error)` | 处理接口错误。登录失效时清除对应会话，并带着原页面地址返回登录页。 |
-| [page-routes.js](../../source/web/src/page-routes.js) | `guardPageAccess(to)` | 进入页面前检查登录状态和用户角色，必要时转到登录页或对应的课程列表。 |
-| [App.vue](../../source/web/src/App.vue) | `logout()` | 清除当前会话并返回登录页。 |
-| [bridge.js](../../source/deploy/desktop/src-tauri/src/bridge.js) | `getSavedCredentials()` | 从桌面端读取已保存的账号和密码。 |
-|   | `saveCredentials({ username, password, remember })` | 把账号、密码和是否记住的设置交给桌面端保存。 |
-|   | `clearCredentials(username?)` | 清除桌面端已保存的凭据，可传账号限定清除范围。 |
+| 归属 | 文件 | 方法 | 作用 |
+| --- | --- | --- | --- |
+| 001 专用 | [LoginView.vue](../../source/001-identity/web/LoginView.vue) | `login()` | 提交账号和密码。成功时保存会话，按服务端返回的账号角色选择默认课程列表；失败时显示提示。 |
+| 001 专用 | [ChangePasswordView.vue](../../source/001-identity/web/ChangePasswordView.vue) | `save()` | 校验两次新密码，提交改密，成功后清除对应会话并返回登录页。 |
+| `_shared` | [userSession.js](../../source/_shared/web/shared/base/session/userSession.js) | `initializeSession()`、`readSession()`、`saveSession()`、`clearSession(expected?)` | 恢复、读取、保存和清除会话，并同步其他标签页的会话变化。处理失效请求时，仅清除该请求使用的会话。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js) | `loadClientPolicy()`、`handleApiResponseError(error)` | 加载并校验前端公开配置。登录失效时清除对应会话，携带原页面地址返回登录页。 |
+| `_app` | [main.js](../../source/_app/web/src/main.js) | `start()` | 加载公开配置并挂载应用。加载失败时提供「重新连接」按钮。 |
+| `_app` | [page-routes.js](../../source/_app/web/src/page-routes.js) | `guardPageAccess(to)` | 进入页面前检查登录状态和用户角色，必要时转到登录页或对应的课程列表。 |
+| `_app` | [App.vue](../../source/_app/web/src/App.vue) | `logout()` | 清除当前会话并返回登录页。 |
+| desktop | [bridge.js](../../release/deploy/desktop/src-tauri/src/bridge.js) | `getSavedCredentials()`、`saveCredentials({ username, password, remember })`、`clearCredentials(username?)` | 把页面的凭据读取、保存和清除请求转交给 Tauri。清除时可按账号限定范围。 |
+| desktop | [main.rs](../../release/deploy/desktop/src-tauri/src/main.rs) | `get_saved_credentials`、`save_credentials`、`clear_credentials` | 按服务端来源读取、保存和清除系统存储中的账号密码。 |
 
 ---
 
@@ -151,14 +148,16 @@ flowchart TD
 
 ### 常见文件和功能
 
-| 文件 | 方法 | 作用 |
-| --- | --- | --- |
-| [server.js](../../source/server/src/server.js) | `app.get('/api/client-policy', …)` | 返回 `limits.js` 定义的公开配置，供前端启动使用。 |
-| [authRoutes.js](../../source/server/src/modules/auth/authRoutes.js) | `router.post('/login', …)` | 检查限流状态并核对账号和密码，成功后返回登录凭证及包含 `role` 的用户资料。 |
-|   | `router.put('/password', auth, …)` | 验证身份和旧密码，保存新密码哈希并增加认证版本。 |
-| [requireAuth.js](../../source/server/src/shared/base/requireAuth.js) | `auth(req, res, next)` | 校验凭证、账号状态和认证版本。通过后将用户写入 `req.user` 并继续处理。 |
-| [attemptLimiter.js](../../source/server/src/shared/base/attemptLimiter.js) | `createFailureLimiter(options)` | 按失败阈值、等待规则和计数窗口创建限流器。 |
-| [httpResponses.js](../../source/server/src/shared/base/httpResponses.js) | `sendRateLimitedResponse(res, retryAfter, details)` | 返回 `429`、`Retry-After` 和账号、地址各自的等待秒数。 |
+| 归属 | 文件 | 方法或数据 | 作用 |
+| --- | --- | --- | --- |
+| 001 专用 | [authRoutes.js](../../source/001-identity/server/authRoutes.js) | `POST /api/auth/login`、`PUT /api/auth/password` | 登录时检查限流、账号状态和密码，签发凭证并返回用户角色。改密时验证身份和旧密码，保存新密码哈希并增加认证版本。 |
+| `_shared` | [requireAuth.js](../../source/_shared/server/shared/base/requireAuth.js) | `auth(req, res, next)` | 校验凭证、账号状态和认证版本。通过后将用户写入 `req.user` 并继续处理。 |
+| `_shared` | [attemptLimiter.js](../../source/_shared/server/shared/base/attemptLimiter.js) | `createFailureLimiter(options)` | 按失败阈值、等待规则和计数窗口创建限流器。 |
+| `_shared` | [httpResponses.js](../../source/_shared/server/shared/base/httpResponses.js) | `sendRateLimitedResponse(res, retryAfter, details)` | 返回 `429`、`Retry-After` 和账号、地址各自的等待秒数。 |
+| `_shared` | [limits.js](../../source/_shared/server/shared/base/limits.js) | `clientPolicy` | 定义前端启动时读取的公开配置。 |
+| `_app` | [server.js](../../source/_app/server/src/server.js) | `/api/auth`、`GET /api/client-policy` | 挂载身份路由，并提供客户端公开配置。 |
+| `_app` | [db.js](../../source/_app/server/src/database/db.js) | `db` | 提供账号查询和密码、认证版本更新所用的 SQLite 数据库连接。 |
+| `_app` | [config.js](../../source/_app/server/src/config.js) | `config.jwtSecret` | 提供签发和验证登录凭证使用的签名密钥。 |
 
 ---
 
@@ -253,3 +252,29 @@ flowchart TD
 3. 登录页手动清除时，`clearSavedCredentials()` 删除本机记录并清空表单密码。已有记录时取消勾选，由 `toggleRememberPassword()` 清除记录。
 4. 这三项读写操作经 `bridge.js` 转发到 `main.rs` 的 `get_saved_credentials`、`save_credentials` 和 `clear_credentials`，由桌面程序访问系统凭据存储。
 
+---
+
+## 6. 测试
+
+| 层级 | 测试文件 | 覆盖内容 |
+| --- | --- | --- |
+| Web | [web-login-form.test.js](../../source/001-identity/test/web-login-form.test.js) | 登录请求、师生角色跳转、会话保存、错误密码提示。 |
+| Web | [web-login-throttle-countdown-by-wait.test.js](../../source/001-identity/test/web-login-throttle-countdown-by-wait.test.js) | 短等待与长等待的边界（119／120 秒）、地址限流、倒计时和等待结束后恢复。 |
+| Web | [web-change-password-confirm-match.test.js](../../source/001-identity/test/web-change-password-confirm-match.test.js) | 确认密码拦截、改密后回登录页、仅更新同账号的桌面凭据。 |
+| Web | [web-session-storage.test.js](../../source/001-identity/test/web-session-storage.test.js) | 旧会话迁移、会话恢复、损坏记录清理。 |
+| Web | [web-login-routing.test.js](../../source/001-identity/test/web-login-routing.test.js) | 返回地址校验、匿名访问回登录页、角色不符时回课程列表。 |
+| Web | [web-request-session.test.js](../../source/001-identity/test/web-request-session.test.js) | 并发 401 只跳转一次，迟到的响应保留新会话。 |
+| Web | [web-desktop-login-reads-saves-and-clears-credentials.test.js](../../source/001-identity/test/web-desktop-login-reads-saves-and-clears-credentials.test.js) | 自动填表、登录后保存、取消勾选清除、手动清空密码。 |
+| Server | [server-login-and-token.test.js](../../source/001-identity/test/server-login-and-token.test.js) | 学生初始密码、24 小时有效期、拒绝无效和过期凭证及停用账号。 |
+| Server | [server-login-throttling.test.js](../../source/001-identity/test/server-login-throttling.test.js) | 账号退避、地址锁定、代理地址隔离、成功登录重置计数。 |
+| Server | [server-initial-teacher-login-can-read-courses-voluntary-password.test.js](../../source/001-identity/test/server-initial-teacher-login-can-read-courses-voluntary-password.test.js) | 教师初始密码、旧密码与长度校验、改密后旧凭证失效。 |
+
+### 跨模块验证
+
+| 项目 | 测试文件 | 覆盖内容 |
+| --- | --- | --- |
+| Web 浏览器 | [web-identity-session.spec.mjs](../../source/_app/test/browser/web-identity-session.spec.mjs) | 实际刷新、主动退出、多标签同步、带原地址重登与角色回退。 |
+| Web 浏览器 | [frontend-refactor.spec.mjs](../../source/_app/test/browser/frontend-refactor.spec.mjs) | 登录凭据控件对齐与窄屏布局。 |
+| Web 桌面桥接 | [tauri-bridge-uses-common-client-routes-credential.test.js](../../release/deploy/test/tauri-bridge-uses-common-client-routes-credential.test.js) | 统一入口以及凭据写入与清除命令的参数转发。 |
+| Server | [server-course-api.test.js](../../source/002-courses/test/server-course-api.test.js) | 学生调用教师课程接口时返回 403。 |
+| Desk 原生 | [desk-native-smoke.cjs](../../release/deploy/test/desk-native-smoke.cjs)、[main.rs](../../release/deploy/desktop/src-tauri/src/main.rs) | 真实凭据读写、同源覆盖、跨端口隔离。Rust 用例校验协议、主机、端口和师生共用凭据键。 |

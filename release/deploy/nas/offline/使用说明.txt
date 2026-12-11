@@ -1,0 +1,23 @@
+墨痕 1.8.5 NAS 升级说明
+
+1. 升级前备份原部署目录中的 .env、data、uploads 和 docker-compose.yml。
+
+2. 将本包的 docker-compose.yml、nginx.conf、update 文件夹和两个镜像 tar 复制到 NAS 原部署目录。
+   保留 NAS 原来的 .env、data 和 uploads；不要用 .env.example 覆盖 .env。
+   网页和 API 同源时，CORS_ORIGINS 留空即可。如果前端使用独立来源，请在 .env 中以逗号分隔填写允许的 HTTP 或 HTTPS 来源（含实际端口）。
+   导入前可按 SHA256SUMS.txt 校验发布文件。
+
+3. 在 NAS Docker 的“镜像”页面导入：
+   university-homework-1.8.5-linux-amd64.tar
+   nginx-mohen-1.8.5-linux-amd64.tar
+
+4. 在 Docker 中重新读取 docker-compose.yml 并重新部署原项目。不要只重启旧容器，也不要删除数据卷。
+   命令行部署时，在原部署目录执行：docker compose up -d --force-recreate
+
+5. 打开原网址 http://nas.local:12345，确认可以登录、课程和文件仍在；/api/health 应返回版本 1.8.5。
+
+桌面客户端继续连接 NAS，网页和服务端更新通常无需重装客户端，兼容组合以实际验收记录为准。
+update 文件夹是否包含 Windows 或 macOS 安装包，以本次 release-manifest.json 中 included/not-built 为准；空目录不代表已交付。
+
+发布前：在源码根目录按 docs/RELEASE.md 生成及校验发布清单；先在隔离实例按 docs/DEPLOYMENT-ACCEPTANCE.md 验收。
+健康接口 build.source_sha256 应与发布记录的源码指纹一致；仅文件哈希通过不代表真实 NAS 或桌面升级验收通过。

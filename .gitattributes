@@ -15,3 +15,6 @@
 *.tar.gz binary
 *.exe binary
 *.db binary
+
+# 发布验证记录的原始字节用于 SHA-256 清单
+release/[0-9]*/DEPLOYMENT-VALIDATION.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

@@ -1,0 +1,32 @@
+{
+  "name": "university-homework-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch scripts/start-development.mjs",
+    "start": "node src/server.js",
+    "init:teacher": "node scripts/initialize-teacher.mjs",
+    "lint": "cd ../.. && eslint --config _app/server/eslint.config.js \"00*/server/**/*.js\" _shared/server _app/server/src",
+    "test": "npm run lint && node --test \"../../{00*,_app}/test/server/**/*.test.js\" \"../../{00*,_shared}/test/server-*.test.js\""
+  },
+  "dependencies": {
+    "archiver": "5.3.2",
+    "bcryptjs": "^3.0.2",
+    "better-sqlite3": "^12.4.1",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "sanitize-html": "^2.17.7",
+    "sharp": "^0.35.4"
+  },
+  "devDependencies": {
+    "eslint": "^10.10.0",
+    "supertest": "^7.1.4"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}

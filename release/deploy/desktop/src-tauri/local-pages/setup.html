@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>课程助手连接设置</title>
+    <link rel="stylesheet" href="theme.css" />
+    <style>
+      :root {
+        font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+        color: var(--color-text);
+        background: var(--color-canvas);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 28px;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      main {
+        width: min(100%, 560px);
+        padding: 32px 36px;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 16px;
+        box-shadow: 0 10px 24px var(--color-shadow);
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .mark { width: 46px; height: 46px; }
+      strong, small { display: block; }
+      small { margin-top: 3px; color: var(--color-text-muted); }
+      h1 { margin: 27px 0 10px; font-size: 28px; }
+      p { line-height: 1.65; color: var(--color-text-secondary); }
+      label { display: block; font-weight: 700; margin: 20px 0 9px; }
+      input {
+        width: 100%;
+        height: 46px;
+        border: 1px solid var(--color-border-control);
+        border-radius: 8px;
+        padding: 0 14px;
+        font: inherit;
+        color: inherit;
+        background: var(--color-surface);
+      }
+      input::placeholder, .hint { color: var(--color-text-muted); }
+      .hint { font-size: 12px; margin: 9px 0; }
+      :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+      #status {
+        min-height: 42px;
+        margin: 12px 0;
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        color: var(--color-info-fg);
+      }
+      #status:not(:empty) { background: var(--color-info-bg); }
+      #status.error { color: var(--color-danger-fg); background: var(--color-danger-bg); }
+      #status.success { color: var(--color-success-fg); background: var(--color-success-bg); }
+      .actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+      button {
+        min-height: 42px;
+        padding: 0 20px;
+        border: 1px solid var(--color-border-control);
+        border-radius: 8px;
+        font: inherit;
+        font-weight: 700;
+        color: var(--color-text);
+        background: var(--color-surface);
+        cursor: pointer;
+      }
+      #restore:hover { background: var(--color-primary-soft); }
+      #save {
+        color: var(--color-on-primary);
+        background: var(--color-primary);
+        border-color: var(--color-primary);
+      }
+      #save:hover { background: var(--color-primary-hover); }
+      #save:active { background: var(--color-primary-active); }
+      .actions button:disabled {
+        color: var(--color-disabled-text);
+        background: var(--color-disabled-bg);
+        border-color: var(--color-border);
+        cursor: wait;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <img class="mark" src="course-assistant.png" alt="" />
+        <div>
+          <strong id="product-name">课程助手</strong><small>课程与作业管理 · <span id="version"></span></small>
+        </div>
+      </div>
+      <h1>修改服务器地址</h1>
+      <p>填写服务器地址后，打开课程助手。</p>
+      <label for="server-url">服务器地址</label>
+      <input
+        id="server-url"
+        type="text"
+        spellcheck="false"
+        placeholder="例如：http://192.168.1.50:12345"
+      />
+      <p class="hint">局域网使用 NAS IP；配置公网 HTTPS 后可填写 https://你的域名。</p>
+      <div id="status" aria-live="polite"></div>
+      <div class="actions">
+        <button id="restore" type="button">恢复默认地址</button>
+        <button id="save" type="button">打开课程助手</button>
+      </div>
+    </main>
+    <script>
+      const invoke = window.__TAURI__.core.invoke
+      const input = document.querySelector('#server-url')
+      const status = document.querySelector('#status')
+      const buttons = [...document.querySelectorAll('button')]
+      function show(message, type = '') {
+        status.textContent = message
+        status.className = type
+      }
+      let defaultServerUrl = ''
+      async function run() {
+        buttons.forEach((button) => (button.disabled = true))
+        show('正在连接服务器……')
+        try {
+          const result = await invoke('save_server', { input: input.value })
+          input.value = result.serverUrl
+          show('连接成功，正在打开课程助手……', 'success')
+        } catch (error) {
+          show(error?.message || String(error || '连接失败，请检查地址。'), 'error')
+        } finally {
+          buttons.forEach((button) => (button.disabled = false))
+        }
+      }
+      document.querySelector('#restore').addEventListener('click', () => {
+        input.value = defaultServerUrl
+        if (defaultServerUrl) run()
+      })
+      document.querySelector('#save').addEventListener('click', run)
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') run()
+      })
+      invoke('get_settings').then((settings) => {
+        document.querySelector('#product-name').textContent = settings.productName
+        document.querySelector('#version').textContent = `版本 ${settings.version}`
+        defaultServerUrl = settings.defaultServerUrl
+        input.value = settings.serverUrl
+        input.focus()
+      })
+    </script>
+  </body>
+</html>

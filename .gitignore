@@ -2,16 +2,18 @@
 node_modules/
 
 # 构建产物
-source/web/dist/
-source/web/dist-*/
+source/_app/web/dist/
+source/_app/web/dist-*/
 
 # 交付二进制（保留 release 下的清单、说明与配置文本）
+release/**/*.tar
 release/**/*.tar.gz
 release/**/*.zip
 release/**/*.exe
 release/**/*.msi
 release/**/*.sig
-release/**/desktop/**
+release/[0-9]*/desktop/**
+release/deploy/desktop/src-tauri/target/
 
 # 运行数据与私有配置
 data/
@@ -19,8 +21,16 @@ uploads/
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+release/[0-9]*/nas-deploy/
 .env
 .env.*
+!release/[0-9]*/.env.example
 
 # 本地备份与工作区工具数据
 .backup/
@@ -28,3 +38,6 @@ uploads/
 *.log
 .DS_Store
 Thumbs.db
+
+source/_app/server/build-info.json
+source/test-results/

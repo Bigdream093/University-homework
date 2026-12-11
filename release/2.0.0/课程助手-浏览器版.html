@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-labelledby%3D%22title%22%3E%0A%20%20%3Ctitle%20id%3D%22title%22%3E%E8%AF%BE%E7%A8%8B%E5%8A%A9%E6%89%8B%3C%2Ftitle%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22tile%22%20x2%3D%221%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%0A%20%20%20%20%20%20%3Cstop%20stop-color%3D%22%232854B5%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23102850%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url(%23tile)%22%2F%3E%0A%20%20%3Crect%20x%3D%2214%22%20y%3D%2213%22%20width%3D%2229%22%20height%3D%2234%22%20rx%3D%225%22%20fill%3D%22%23AEC4F0%22%20transform%3D%22rotate(-8%2028.5%2030)%22%2F%3E%0A%20%20%3Crect%20x%3D%2220%22%20y%3D%2215%22%20width%3D%2229%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23FFFFFF%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M27%2025h15m-15%207h11%22%20fill%3D%22none%22%20stroke%3D%22%232854B5%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%2246%22%20cy%3D%2246%22%20r%3D%2213%22%20fill%3D%22%23102850%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%2246%22%20cy%3D%2246%22%20r%3D%2210%22%20fill%3D%22%235AE3B8%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m42%2046%203%203%205-6%22%20fill%3D%22none%22%20stroke%3D%22%23102850%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A" />
+    <title>课程助手</title>
+    <style>
+      :root {
+  --color-primary: #2854b5;
+  --color-primary-hover: #204596;
+  --color-primary-active: #173667;
+  --color-primary-soft: #edf3ff;
+  --color-primary-border: #aec4f0;
+  --color-brand-deep: #102850;
+  --color-on-brand-muted: #dce8ff;
+  --color-canvas: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f0f4fa;
+  --color-text: #192b44;
+  --color-text-secondary: #465b73;
+  --color-text-muted: #586c85;
+  --color-on-primary: #ffffff;
+  --color-border: #dce4ef;
+  --color-border-control: #7c8fa7;
+  --color-focus: #2854b5;
+  --color-disabled-bg: #e9edf4;
+  --color-disabled-text: #586c85;
+  --color-success-fg: #166347;
+  --color-success-bg: #e8f5ee;
+  --color-success-border: #b8dccb;
+  --color-warning-fg: #805000;
+  --color-warning-bg: #fff2d8;
+  --color-warning-border: #e8cc91;
+  --color-danger-fg: #a32c38;
+  --color-danger-bg: #fcecef;
+  --color-danger-border: #e9bbc2;
+  --color-info-fg: #245587;
+  --color-info-bg: #eaf2fd;
+  --color-info-border: #bdd2ed;
+  --color-neutral-fg: #485b72;
+  --color-neutral-bg: #eef2f7;
+  --color-neutral-border: #dce4ef;
+  --color-shadow: rgb(25 43 68 / 12%);
+  --color-overlay: rgb(16 40 80 / 60%);
+}
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 10vh 1rem 2rem;
+        font: 1rem/1.6 system-ui, sans-serif;
+        color: var(--color-text);
+        background: var(--color-canvas);
+      }
+      main {
+        max-width: 32rem;
+        margin: auto;
+        padding: clamp(1.25rem, 5vw, 2rem);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 1rem;
+        box-shadow: 0 10px 24px var(--color-shadow);
+      }
+      .brand { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+      .brand h1 { margin: 0; font-size: 1.5rem; line-height: 1.3; }
+      .brand small { color: var(--color-text-muted); }
+      label { font-weight: 600; }
+      input {
+        width: 100%;
+        margin: 0.4rem 0 1rem;
+        color: inherit;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border-control);
+      }
+      input, button { font: inherit; padding: 0.55rem 0.85rem; border-radius: 0.5rem; }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      button { border: 1px solid var(--color-primary); cursor: pointer; }
+      button[type='submit'] { color: var(--color-on-primary); background: var(--color-primary); }
+      button[type='submit']:hover { background: var(--color-primary-hover); }
+      button[type='submit']:active { background: var(--color-primary-active); }
+      #restore {
+        color: var(--color-text);
+        background: var(--color-surface);
+        border-color: var(--color-border-control);
+      }
+      #restore:hover { background: var(--color-primary-soft); }
+      :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+      #error { color: var(--color-danger-fg); }
+      #error:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="brand">
+        <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-labelledby%3D%22title%22%3E%0A%20%20%3Ctitle%20id%3D%22title%22%3E%E8%AF%BE%E7%A8%8B%E5%8A%A9%E6%89%8B%3C%2Ftitle%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22tile%22%20x2%3D%221%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%0A%20%20%20%20%20%20%3Cstop%20stop-color%3D%22%232854B5%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23102850%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url(%23tile)%22%2F%3E%0A%20%20%3Crect%20x%3D%2214%22%20y%3D%2213%22%20width%3D%2229%22%20height%3D%2234%22%20rx%3D%225%22%20fill%3D%22%23AEC4F0%22%20transform%3D%22rotate(-8%2028.5%2030)%22%2F%3E%0A%20%20%3Crect%20x%3D%2220%22%20y%3D%2215%22%20width%3D%2229%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23FFFFFF%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M27%2025h15m-15%207h11%22%20fill%3D%22none%22%20stroke%3D%22%232854B5%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%2246%22%20cy%3D%2246%22%20r%3D%2213%22%20fill%3D%22%23102850%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%2246%22%20cy%3D%2246%22%20r%3D%2210%22%20fill%3D%22%235AE3B8%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m42%2046%203%203%205-6%22%20fill%3D%22none%22%20stroke%3D%22%23102850%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A" width="44" height="44" alt="" />
+        <div><h1>课程助手</h1><small>课程与作业管理</small></div>
+      </header>
+      <form>
+        <label for="server">服务器地址</label>
+        <input id="server" aria-describedby="error" type="text" value="http://nas.local:12345" required />
+        <div class="actions">
+          <button type="submit">打开课程助手</button>
+          <button type="button" id="restore">恢复默认地址</button>
+        </div>
+        <p role="alert" id="error"></p>
+      </form>
+    </main>
+    <script>
+      const input = document.querySelector('#server')
+      const defaultAddress = input.defaultValue
+      const error = document.querySelector('#error')
+      const storageKey = 'course-assistant-server'
+
+      function serverAddress(value) {
+        try {
+          const address = new URL(value.trim())
+          if (
+            ['http:', 'https:'].includes(address.protocol) &&
+            address.hostname && !address.username && !address.password &&
+            address.pathname === '/' && !address.search && !address.hash &&
+            !address.href.includes('?') && !address.href.includes('#')
+          ) return address.origin
+        } catch {}
+        return null
+      }
+
+      try {
+        const savedAddress = serverAddress(localStorage.getItem(storageKey) || '')
+        if (savedAddress === 'http://nas.local:34567') {
+          localStorage.setItem(storageKey, defaultAddress)
+        } else {
+          input.value = savedAddress || defaultAddress
+        }
+      } catch {}
+
+      document.querySelector('#restore').addEventListener('click', () => {
+        input.value = defaultAddress
+        error.textContent = ''
+        try { localStorage.removeItem(storageKey) } catch {}
+      })
+
+      document.querySelector('form').addEventListener('submit', (event) => {
+        event.preventDefault()
+        const address = serverAddress(input.value)
+        if (!address) {
+          error.textContent = '请输入 HTTP 或 HTTPS 服务器根地址。'
+          return
+        }
+        try { localStorage.setItem(storageKey, address) } catch {}
+        location.assign(address)
+      })
+    </script>
+  </body>
+</html>

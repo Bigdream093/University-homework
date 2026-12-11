@@ -25,6 +25,8 @@
 
 ## 2. 界面设计
 
+师生课程卡片使用白色表面，冷灰背景区分页面与卡片。未读通知用靛蓝浅底和文字标出。
+
 ### 页面状态与显示规则
 
 课程列表和课程详情分别看两类条件：账号角色和课程用途决定可见栏目，课程状态决定列表位置以及是否还能写入。
@@ -117,7 +119,7 @@
 
 ![展开同名课程，显示不同学期的课程和操作](../assets/screenshots/002-course-archived-expanded.png)
 
-[打开往期课程展开原图](../assets/screenshots/002-course-archived-expanded.png) · [打开截图预览](../assets/screenshots/course-gallery.html#course-archived-expanded)
+[打开往期课程展开原图](../assets/screenshots/002-course-archived-expanded.png)
 
 每一期可独立进入或恢复。若同名课程的学期也相同，行内补充课程代码或编号以便区分。
 
@@ -187,35 +189,39 @@ flowchart TD
 
 ### 常见文件和功能
 
-| 文件 | 方法 | 作用 |
-| --- | --- | --- |
-| [TchCourses.vue](../../source/web/src/modules/course/TchCourses.vue) | `create()` | 校验学期并创建课程。日常教学建成后刷新列表，作业发布建成后打开课程详情。 |
-| | `archive(course)` | 按课程状态归档或恢复，完成后刷新列表。 |
-| | `remove(course)` | 确认后删除进行中的课程。 |
-| | `toggleArchived(name)` | 展开或收起同名往期课程。 |
-| | `copy()` | 按所选学期的课程编号复制，同一份请求重试时沿用请求编号。 |
-| [StuCourses.vue](../../source/web/src/modules/course/StuCourses.vue) | `loadCourses()` | 加载学生已加入的课程，页面只展示进行中的课程。加载失败时提供重试入口。 |
-| [TchCourseview.vue](../../source/web/src/pages/TchCourseview.vue) | `loadCourseDetails()` | 进入课程或名单、作业有变动时，读取课程、名单和作业，刷新页头统计。 |
-| | `openStudents()` | 点击「学生名单」或「课程学生」时，日常教学切到名单栏。作业发布在其他栏目点击时打开名单弹窗，也可以直接切到「学生名单」栏目。 |
-| | `openAssignmentForm(assignment)` | 点击新建或编辑时打开作业表单，编辑时自动填入原有内容。 |
-| [StuCourseview.vue](../../source/web/src/pages/StuCourseview.vue) | `loadCourses()` | 进入学生课程页时加载课程与作业，并校准截止提醒。 |
-| | `submissionStatus(assignment)` | 在作业卡片和截止提醒上显示「待提交」「待批改」等状态。 |
-| [CourseStuManage.vue](../../source/web/src/modules/course/members/CourseStuManage.vue) | `importFile(options)` | 两种课程均直接导入 Excel，跳过重复学号并刷新名单。 |
-| | `addStudent()` | 按学号和姓名手动添加学生。 |
-| | `studentAction(student, action)` | 重置学生密码或确认退选。 |
+| 归属 | 文件 | 方法 | 作用 |
+| --- | --- | --- | --- |
+| 002 独有 | [TchCourses.vue](../../source/002-courses/web/TchCourses.vue) | `create()` | 校验学期并创建课程。日常教学建成后刷新列表，作业发布建成后打开课程详情。 |
+| 002 独有 | | `archive(course)` | 按课程状态归档或恢复，完成后刷新列表。 |
+| 002 独有 | | `remove(course)` | 确认后删除进行中的课程。 |
+| 002 独有 | | `toggleArchived(name)` | 展开或收起同名往期课程。 |
+| 002 独有 | | `copy()` | 按所选学期的课程编号复制，同一份请求重试时沿用请求编号。 |
+| 002 独有 | [StuCourses.vue](../../source/002-courses/web/StuCourses.vue) | `loadCourses()` | 加载学生已加入的课程，页面只展示进行中的课程。加载失败时提供重试入口。 |
+| 002 独有 | [CourseStuManage.vue](../../source/002-courses/web/members/CourseStuManage.vue) | `importFile(options)` | 两种课程均直接导入 Excel，跳过重复学号并刷新名单。 |
+| 002 独有 | | `addStudent()` | 按学号和姓名手动添加学生。 |
+| 002 独有 | | `studentAction(student, action)` | 重置学生密码或确认退选。 |
+| `_shared` | [TchCourseview.vue](../../source/_shared/web/pages/TchCourseview.vue) | `loadCourseDetails()` | 进入课程或名单、作业有变动时，读取课程、名单和作业，刷新页头统计。 |
+| `_shared` | | `openStudents()` | 点击「学生名单」或「课程学生」时，日常教学切到名单栏。作业发布在其他栏目点击时打开名单弹窗，也可以直接切到「学生名单」栏目。 |
+| `_shared` | | `openAssignmentForm(assignment)` | 点击新建或编辑时打开作业表单，编辑时自动填入原有内容。 |
+| `_shared` | [StuCourseview.vue](../../source/_shared/web/pages/StuCourseview.vue) | `loadCourses()` | 进入学生课程页时加载课程与作业，并校准截止提醒。 |
+| `_shared` | | `submissionStatus(assignment)` | 在作业卡片和截止提醒上显示「待提交」「待批改」等状态。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js) | `api`、`messageOf(error)` | 发送课程和名单请求，提取接口错误提示。 |
+| `_shared` | [useAsyncList.js](../../source/_shared/web/shared/ui/list/useAsyncList.js) | `useAsyncList(loader)` | 管理课程列表的加载、失败和重试状态。 |
+| `_app` | [page-routes.js](../../source/_app/web/src/page-routes.js) | `guardPageAccess(to)`、课程列表及详情路由 | 注册师生课程入口，检查登录和角色，加载相应列表或综合页。 |
+| `_app` | [App.vue](../../source/_app/web/src/App.vue) | `router-view` | 在应用中显示当前路由对应的课程页。 |
 
 ### 课程页的组件加载关系
 
-图中每个框汇总一类组件和页面。独有框内标明了课程页内显示的组件以及通过路由打开的页面。
+图按使用角色展示课程页内组件和通过路由打开的页面。角色范围见图，目录归属见下方的组件加载表。
 
 ```mermaid
 flowchart TD
     T["教师课程页<br/>TchCourseview.vue"]
     S["学生课程页<br/>StuCourseview.vue"]
 
-    B["教师独有<br/><br/>页内组件<br/>CourseSummary.vue<br/>CourseStuManage.vue<br/>GroupFormation.vue<br/><br/><br/>路由页面<br/>AssignmentSubmissions.vue<br/>ReviewInbox.vue"]
-    A["师生共用组件<br/><br/>CourseAssignmentsPanel.vue<br/>CourseNotices.vue<br/>CourseMaterials.vue"]
-    C["学生独有<br/><br/>页内组件<br/>CourseGroups.vue<br/><br/><br/>路由页面<br/>StudentSubmit.vue"]
+    B["仅教师端使用<br/><br/>页内组件<br/>CourseSummary.vue<br/>CourseStuManage.vue<br/>GroupFormation.vue<br/><br/><br/>路由页面<br/>AssignmentSubmissions.vue<br/>ReviewInbox.vue"]
+    A["师生两端使用<br/><br/>CourseAssignmentsPanel.vue<br/>CourseNotices.vue<br/>CourseMaterials.vue"]
+    C["仅学生端使用<br/><br/>页内组件<br/>CourseGroups.vue<br/><br/><br/>路由页面<br/>StudentSubmit.vue"]
 
     T --> B
     T -->|教师模式| A
@@ -229,8 +235,7 @@ flowchart TD
 2. **选出可见栏目。** 两端在各自的 `tabDefs` 中配置栏目与组件，模板遍历 `visibleTabs` 生成选项卡。
 
    - **日常教学**使用各自完整的 `tabDefs`。教师端显示「作业管理」「成绩汇总」「通知」「学习资料」「学生名单」「分组」，学生端显示「通知」「作业」「小组」「学习资料」。
-   - **作业发布**      筛选 `tabDefs`。教师端显示「作业管理」「成绩汇总」「学生名单」
-   - ​                ，学生端显示「作业」「小组」。教师可直接切到名单栏目，也可在其他栏目从页头打开名单弹窗。
+   - **作业发布**      筛选 `tabDefs`。教师端显示「作业管理」「成绩汇总」「学生名单」，学生端显示「作业」「小组」。教师可直接切到名单栏目，也可在其他栏目从页头打开名单弹窗。
 3. **按配置渲染组件。** 师生课程页都遍历 `visibleTabs` 生成选项卡，并在各自的 `el-tab-pane` 内用 `def.component` 渲染。教师普通栏目在选中时挂载，切走时卸载。作业、通知和学习资料共用组件文件，页面传入 `mode` 区分师生。通知和学习资料按 `courseId` 读取数据，学生资料在栏目选中时加载。作业列表由课程页传给面板，面板渲染卡片。
 4. **由事件触发后续操作。** 学生通知面板发出 `unread-count`，课程页更新未读数。学生作业面板发出 `open-assignment` 并传回作业编号，学生课程页调用 `openSubmissionPage(assignmentId)`，通过路由打开提交页。
 
@@ -238,13 +243,13 @@ flowchart TD
 
 | 栏目 | 教师端组件 | 学生端组件 | 规则归属 |
 | --- | --- | --- | --- |
-| 学生名单（`students`） | [CourseStuManage.vue](../../source/web/src/modules/course/members/CourseStuManage.vue)，两种课程均提供名单栏目 | — | [002 课程管理](#5-操作指南)负责添加、导入和退选。 |
-| 分组 / 小组（`groups`） | [GroupFormation.vue](../../source/web/src/modules/course/groups/GroupFormation.vue) | [CourseGroups.vue](../../source/web/src/modules/course/groups/CourseGroups.vue) | [003 课程分组](003-Groups.md)负责组队人数、入组和锁定条件。 |
-| 作业管理 / 作业（`assignments`） | [CourseAssignmentsPanel.vue](../../source/web/src/modules/assignment/CourseAssignmentsPanel.vue)，`mode="teacher"` | 同一面板，`mode="student"` | [004 作业管理](004-assignments.md)负责作业设置、发布与成员快照。 |
-| 作业提交（独立页面） | — | [StudentSubmit.vue](../../source/web/src/modules/submission/StudentSubmit.vue)，在学生作业面板点击「查看详情并提交」后通过路由打开 | [005 作业提交](005-submissions.md)负责作答、上传、正式提交和回执。 |
-| 成绩汇总（`summary`） | [CourseSummary.vue](../../source/web/src/modules/grading/components/CourseSummary.vue) | — | [007 成绩汇总与导出](007-summary.md)负责成绩汇总与导出。 |
-| 通知（`notices`） | [CourseNotices.vue](../../source/web/src/modules/notice/CourseNotices.vue)，`mode="teacher"` | 同一面板，`mode="student"` | [008 课程通知](008-notices.md)负责通知发布、修订和阅读。 |
-| 学习资料（`materials`） | [CourseMaterials.vue](../../source/web/src/modules/material/CourseMaterials.vue)，`mode="teacher"` | 同一面板，`mode="student"` | [009 学习资料](009-materials.md)负责资料管理、上传与下载。 |
+| 学生名单（`students`） | [CourseStuManage.vue](../../source/002-courses/web/members/CourseStuManage.vue)，两种课程均提供名单栏目 | — | [002 课程管理](#5-操作指南)负责添加、导入和退选。 |
+| 分组 / 小组（`groups`） | [GroupFormation.vue](../../source/003-groups/web/GroupFormation.vue) | [CourseGroups.vue](../../source/003-groups/web/CourseGroups.vue) | [003 课程分组](003-Groups.md)负责组队人数、入组和锁定条件。 |
+| 作业管理 / 作业（`assignments`） | [CourseAssignmentsPanel.vue](../../source/004-assignments/web/CourseAssignmentsPanel.vue)，`mode="teacher"` | 同一面板，`mode="student"` | [004 作业管理](004-assignments.md)负责作业设置、发布与成员快照。 |
+| 作业提交（独立页面） | — | [StudentSubmit.vue](../../source/005-submissions/web/StudentSubmit.vue)，在学生作业面板点击「查看详情并提交」后通过路由打开 | [005 作业提交](005-submissions.md)负责作答、上传、正式提交和回执。 |
+| 成绩汇总（`summary`） | [CourseSummary.vue](../../source/007-summary/web/components/CourseSummary.vue) | — | [007 成绩汇总与导出](007-summary.md)负责成绩汇总与导出。 |
+| 通知（`notices`） | [CourseNotices.vue](../../source/008-notices/web/CourseNotices.vue)，`mode="teacher"` | 同一面板，`mode="student"` | [008 课程通知](008-notices.md)负责通知发布、修订和阅读。 |
+| 学习资料（`materials`） | [CourseMaterials.vue](../../source/009-materials/web/CourseMaterials.vue)，`mode="teacher"` | 同一面板，`mode="student"` | [009 学习资料](009-materials.md)负责资料管理、上传与下载。 |
 
 
 
@@ -279,23 +284,31 @@ flowchart TD
 
 路由方法中的地址省略了统一的 `/api` 前缀。
 
-| 文件 | 方法 | 作用 |
-| --- | --- | --- |
-| [course/courseApi.js](../../source/server/src/modules/course/courseApi.js) | `GET /courses`、`GET /my/courses`、`GET /courses/:id` | 分别提供教师列表、学生列表和课程详情。 |
-| | `POST /courses`、`PUT /courses/:id` | 新建或更新课程信息。 |
-| | `POST /courses/:id/archive`、`POST /courses/:id/restore`、`DELETE /courses/:id` | 归档、恢复或删除课程。 |
-| [course/queries.js](../../source/server/src/modules/course/queries.js) | `listTeacherCourses(teacherId)`、`buildCourseResponse(course)` | 查询教师课程及卡片所需统计，整理课程接口返回的数据。 |
-| [course/archive.js](../../source/server/src/modules/course/archive.js) | `CourseActivityTimes(body, course)`、`archiveCourse(courseId, user)` | 确定并校验课程的活动起止时间。归档课程，取消待审批延期，并把定时通知退回草稿。 |
-| [course/deletion.js](../../source/server/src/modules/course/deletion.js) | `deleteCourse(courseId, user)` | 删除课程和相关记录，并安排文件清理。 |
-| [members/studentApi.js](../../source/server/src/modules/course/members/studentApi.js) | `GET /courses/:id/students`、`POST /courses/:id/students`、`DELETE /courses/:id/students/:sid` | 查看名单、手动添加学生或办理退选。 |
-| | `POST /courses/:id/students/import` | 上传 .xlsx 直接导入，返回加入、重复和失败记录。 |
-| | `POST /students/:id/reset-password` | 重置学生密码，让原来的登录凭证失效。 |
-| [members/queries.js](../../source/server/src/modules/course/members/queries.js) | `listCourseStudents(courseId, user)` | 检查课程权限并读取学生名单。 |
-| [members/import.js](../../source/server/src/modules/course/members/import.js) | `importStudents(buffer, courseId)` | 两种课程共用，跳过文件内重复学号和已有成员，有效新成员按文件顺序追加。 |
-| [members/deletion.js](../../source/server/src/modules/course/members/deletion.js) | `removeStudent(courseId, studentId, user)` | 移除指定学生，清理该学生在本课的个人记录。 |
-| [courseCopyApi.js](../../source/server/src/modules/course/courseCopyApi.js) | `POST /courses/:id/copy`、`GET /courses/:id/copy-status/:key` | 提交复制请求，或查询此前请求的处理结果。 |
-| [copyCourse.js](../../source/server/src/modules/course/copyCourse.js) | `copyCourse(req, course, options)` | 创建新课程，按复制选项带入资料及作业草稿。新课的名单、提交和成绩重新开始记录。 |
-| [requestTracking.js](../../source/server/src/shared/files/upload/requestTracking.js) | `runTrackedOperation()`、`getOperationStatus()` | 记录复制结果、识别同一次请求，并提供状态查询。 |
+| 归属 | 文件 | 方法 | 作用 |
+| --- | --- | --- | --- |
+| 002 独有 | [courseApi.js](../../source/002-courses/server/courseApi.js) | `GET /courses`、`GET /my/courses`、`GET /courses/:id` | 分别提供教师列表、学生列表和课程详情。 |
+| 002 独有 | | `POST /courses`、`PUT /courses/:id` | 新建或更新课程信息。 |
+| 002 独有 | | `POST /courses/:id/archive`、`POST /courses/:id/restore`、`DELETE /courses/:id` | 归档、恢复或删除课程。 |
+| 002 独有 | [queries.js](../../source/002-courses/server/queries.js) | `listTeacherCourses(teacherId)`、`buildCourseResponse(course)` | 查询教师课程及卡片所需统计，整理课程接口返回的数据。 |
+| 002 独有 | [archive.js](../../source/002-courses/server/archive.js) | `courseActivityTimes(body, course)`、`archiveCourse(courseId, user)` | 校验课程的活动起止时间。归档时取消待审批延期与未完成的上传会话。 |
+| 002 独有 | [deletion.js](../../source/002-courses/server/deletion.js) | `deleteCourse(courseId, user)` | 删除课程和相关记录，并安排文件清理。 |
+| 002 独有 | [members/studentApi.js](../../source/002-courses/server/members/studentApi.js) | `GET /courses/:id/students`、`POST /courses/:id/students`、`DELETE /courses/:id/students/:sid` | 查看名单、手动添加学生或办理退选。 |
+| 002 独有 | | `POST /courses/:id/students/import` | 上传 .xlsx 直接导入，返回加入、重复和失败记录。 |
+| 002 独有 | | `POST /students/:id/reset-password` | 重置学生密码，让原来的登录凭证失效。 |
+| 002 独有 | [members/queries.js](../../source/002-courses/server/members/queries.js) | `listCourseStudents(courseId, user)` | 检查课程权限并读取学生名单。 |
+| 002 独有 | [members/import.js](../../source/002-courses/server/members/import.js) | `importStudents(buffer, courseId)` | 两种课程共用，跳过文件内重复学号和已有成员，有效新成员按文件顺序追加。 |
+| 002 独有 | [members/deletion.js](../../source/002-courses/server/members/deletion.js) | `removeStudent(courseId, studentId, user)` | 移除指定学生，清理该学生在本课的个人记录。 |
+| 002 独有 | [courseCopyApi.js](../../source/002-courses/server/courseCopyApi.js) | `POST /courses/:id/copy`、`GET /courses/:id/copy-status/:key` | 提交复制请求，或查询此前请求的处理结果。 |
+| 002 独有 | [copyCourse.js](../../source/002-courses/server/copyCourse.js) | `copyCourse(req, course, options)` | 创建新课程，按复制选项带入资料及作业草稿。新课的名单、提交和成绩重新开始记录。 |
+| 002 独有 | [members/accounts.js](../../source/002-courses/server/members/accounts.js) | `reactivateDetachedStudent(user, passwordHash)` | 符合条件的停用学生重新加入课程时，恢复账号并更新凭证版本。 |
+| `_shared` | [requestTracking.js](../../source/_shared/server/shared/files/upload/requestTracking.js) | `runTrackedOperation()`、`getOperationStatus()` | 记录复制结果、识别同一次请求，并提供状态查询。 |
+| `_shared` | [requireAuth.js](../../source/_shared/server/shared/base/requireAuth.js) | `auth(req, res, next)` | 校验登录凭证并提供当前用户信息。 |
+| `_shared` | [access.js](../../source/_shared/server/shared/business/access.js) | `courseAccess(courseId, user, options)` | 检查课程归属、成员身份及归档后的写入限制。 |
+| `_shared` | [memberRules.js](../../source/_shared/server/shared/business/memberRules.js) | `isRegularStudentSql(column)` | 提供课程统计排除测试账号的条件。 |
+| `_shared` | [storage/service.js](../../source/_shared/server/shared/files/storage/service.js) | `queueCleanup(paths, reason)` | 将待清理的课程文件加入清理队列。 |
+| `_app` | [server.js](../../source/_app/server/src/server.js) | `app.use('/api', …)` | 挂载课程、学生名单和课程复制的路由。 |
+| `_app` | [database/db.js](../../source/_app/server/src/database/db.js) | `db` | 提供课程、名单等业务使用的 SQLite 连接。 |
+| `_app` | [config.js](../../source/_app/server/src/config.js) | `config` | 提供课程复制和删除使用的存储配置。 |
 
 
 
@@ -313,7 +326,7 @@ flowchart TD
 
 1. 教师在 `TchCourses.vue` 点击「新建课程」，选择「日常教学」或「作业发布」，填写课程名称、4 位年份和春季或秋季，课程代码可选。
 2. `create()` 校验名称和学期，将年份和季节拼成学期字符串，通过 `POST /api/courses` 提交。
-3. `courseApi.js` 检查教师身份，校验课程字段并保存。作业发布课程的活动时间由 `archive.js` 的 `CourseActivityTimes()` 校验。
+3. `courseApi.js` 检查教师身份，校验课程字段并保存。作业发布课程的活动时间由 `archive.js` 的 `courseActivityTimes()` 校验。
 4. 创建日常教学课程后刷新课程列表。创建作业发布课程后，进入新课的「作业管理」。
 
 #### 2. 查看课程列表和进入课程
@@ -369,12 +382,12 @@ flowchart TD
 
 > **实现原理**
 >
-> 归档保留课程的名单、作业、提交和成绩，同时停止新提交和日常编辑。恢复后可继续编辑，已取消的延期与通知排期需要重新安排。
+> 归档保留课程的名单、作业、提交和成绩，同时停止新提交和日常编辑。归档时取消待审批延期和未完成的分片上传，已成功上传的回执仍可查询。恢复后，如有需要，应重新申请延期或开始新的上传。
 
 **实现方法**
 
 1. 在课程卡片点击「归档」并确认，`TchCourses.vue` 的 `archive(course)` 调用 `POST /api/courses/:id/archive`。
-2. `courseApi.js` 调用 `archive.js` 的 `archiveCourse()`，更新课程状态，取消待审批延期，将定时通知退回草稿。
+2. `courseApi.js` 调用 `archive.js` 的 `archiveCourse()`，更新课程状态并取消待审批延期。
 3. 在「往期课程」可搜索并展开同名课程，打开某一期查看历史记录。点击某一期的「恢复」会调用 `POST /api/courses/:id/restore`，成功后刷新课程列表。
 
 #### 7. 删除课程
@@ -410,7 +423,28 @@ flowchart TD
 
 **实现方法**
 
-1. `StuCourses.vue` 请求 `GET /api/my/courses`，显示学生的课程卡片。
+1. `StuCourses.vue` 请求 `GET /api/my/courses`。接口返回该学生已加入的课程，包含归档记录。页面筛出进行中的课程并显示卡片。
 2. 点击卡片后，`page-routes.js` 打开 `StuCourseview.vue`，由 `loadCourses()` 读取课程和作业。
 3. 页面根据 `visibleTabs` 生成选项卡，并在选项卡内用 `def.component` 渲染。两种用途都提供「作业」「小组」，日常教学还提供「通知」「学习资料」。
 4. 在「作业」面板点击「查看详情并提交」时，面板发出 `open-assignment`，`StuCourseview.vue` 的 `openSubmissionPage(assignmentId)` 通过路由打开 `StudentSubmit.vue`。作答、上传和正式提交见 [005 学生提交](005-submissions.md)。
+
+## 6. 测试
+
+| 层级 | 测试文件 | 测试内容 |
+| --- | --- | --- |
+| Web | [web-teacher-courses.test.js](../../source/002-courses/test/web-teacher-courses.test.js) | 两种课程卡片与统计、列表重试与空态、往期折叠排序、建课学期校验与页面跳转、往期课程复制。 |
+| Web | [web-student-courses.test.js](../../source/002-courses/test/web-student-courses.test.js) | 进行中课程与卡片入口、失败重试、仅有归档记录时的空态，以及按服务器时间显示截止提醒和批改状态。 |
+| Web | [web-course-student-management.test.js](../../source/002-courses/test/web-course-student-management.test.js) | 手动添加防重复、取消退选、导入结果以及名单和人数刷新。 |
+| Server | [server-course-api.test.js](../../source/002-courses/test/server-course-api.test.js) | 创建两类课程、校验活动时间、课程访问权限及学生课程列表。 |
+| Server | [server-import-order.test.js](../../source/002-courses/test/server-import-order.test.js) | Excel 学号去重、保留原名单顺序、按表格顺序追加。 |
+| Server | [server-course-student-management.test.js](../../source/002-courses/test/server-course-student-management.test.js) | 退选清理本课个人记录，重置密码后旧凭证失效。 |
+| Server | [server-course-lifecycle.test.js](../../source/002-courses/test/server-course-lifecycle.test.js) | 归档事务回滚和重试，删除课程后清理相关记录及文件。 |
+| Server | [server-course-copy.test.js](../../source/002-courses/test/server-course-copy.test.js) | 复制资料独立存储，失败时回滚新课并可查询失败状态。 |
+
+在 `source/` 下运行课程模块测试。
+
+```sh
+node --test "002-courses/test/*.test.js"
+```
+
+[课程归档、恢复和复制流程](../../source/_shared/test/server-semester-courses-archive-intact-restore-copy-independent.test.js)同时验证课程与作业、提交、通知的联动，以及重复复制请求复用课程编号。

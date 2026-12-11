@@ -2,7 +2,7 @@
 
 ## 学生作业提交规则
 
-学生从课程作业卡片点击「查看详情并提交」，进入这项作业的独立提交页。个人作业按学生保存，小组作业按发布时的成员快照保存。小组成员共用提交记录与次数，可提交的成员由教师设置的规则决定。作业发布、成员快照与延期申请见 [004 作业管理](004-assignments.md)。
+学生从课程作业卡片点击「查看详情并提交」，进入这项作业的独立提交页。个人作业按学生保存，小组作业按发布时的成员快照保存。小组成员共用提交记录与次数，可提交的成员由教师设置的规则决定。作业发布、成员快照与延期规则见 [004 作业管理](004-assignments.md)。
 
 文件作业按要求选择源文件和预览图，在线作答在页面填写文字。服务器确认保存后才显示提交成功，并记录提交时间和迟交状态。个人源文件以「姓名_学号」命名，小组源文件以「第1组.组名」命名，未命名的小组只使用「第1组」这样的编号。文件保留扩展名。
 
@@ -17,6 +17,8 @@
 7. **查看提交历史**：学生查看本人或本组的各次提交和文件状态。
 
 ## 2. 界面设计
+
+提交按钮使用靛蓝，回执确认使用绿色。临期、退回重做与提交结果待确认使用琥珀色，逾期和失败提示使用红色。
 
 ### 页面状态与显示规则
 
@@ -65,7 +67,7 @@
 | --- | --- |
 | [![指定提交人视角，显示超时和延期申请入口](../assets/screenshots/005-state-group-submitter.png)](../assets/screenshots/005-state-group-submitter.png) | [![普通组员视角，显示超时和无提交权限提示](../assets/screenshots/005-state-group-member.png)](../assets/screenshots/005-state-group-member.png) |
 
-两图使用同一作业。指定提交人会看到「本次提交将记为迟交，老师可以看到。」，填写必答题后可发起迟交。普通组员只看到超时标题，下方显示本组由指定成员提交。普通组员仍可查看本组信息和已有记录。
+两图使用同一作业。指定提交人会看到「本次提交将记为迟交，老师可以看到。」，填写必答题后可发起迟交或申请延期。普通组员看到超时提示和本组的提交权限说明，提交按钮禁用，仍可查看本组信息和已有记录。
 
 ### 1. 读取作业和当前提交
 
@@ -119,9 +121,17 @@
 
 ### 7. 查看提交历史
 
-![提交历史中的两张记录卡片，显示当前文件可下载或已替换](../assets/screenshots/005-history.png)
+![在线作业的提交历史，显示当前版本与历史提交](../assets/screenshots/005-history.png)
 
 点击页头的「提交历史」，可查看提交人、提交时间、迟交状态和文件可用性。在下方「全部提交历史」中，仍可用的源文件或在线作答可点「下载此版本」。上图的记录卡片供查看。
+
+### 8. 申请和撤回延期
+
+![在提交页填写延期申请](../assets/screenshots/004-student-extension-apply.png)
+
+![待审批记录的撤回申请按钮](../assets/screenshots/004-student-extension-pending.png)
+
+申请时填写希望延至的时间和理由。提交后可在待审批记录上点击「撤回申请」。撤回成功后，该记录显示「已撤回」。
 
 ## 3. 前端
 
@@ -149,17 +159,21 @@ flowchart TD
 
 #### 常见文件和功能
 
-| **文件** | **方法或入口** | **作用** |
-| ------ | --------- | ------ |
-| `StudentSubmit.vue` | `/student/assignments/:id`、`startHistoryDownload()` | 组合提交页、编辑器、状态、回执与历史，处理子组件事件。 |
-| `StudentSubmissionEditor.vue` | `set-answer`、`update:file`、`update:previews`、`submit 事件` | 显示答题、文件和预览图输入、检查清单及上传操作。 |
-| `StudentSubmissionStatus.vue` | `edit 事件` | 显示当前提交、教师评语、退回原因与重交入口。 |
-| `StudentSubmissionReceipt.vue` | `show-history`、`return-to-course 事件` | 保存成功后显示编号、时间、文件、次数和返回入口。 |
-| `SubmissionRecords.vue` | `open()`、`download()` | 查询个人或小组历史与回执，构造历史版本下载参数。 |
-| `FileDropZone.vue` | `onChange()`、`onDrop()` | 选择或拖入源文件，显示格式和大小限制。 |
-| `PreviewImagePicker.vue` | `addFiles()`、`remove()`、`showPreview()` | 选择、排序、删除和预览图片。 |
-| `useDownload.js` | `useDownload()`、`start()` | 下载历史版本的源文件或在线作答。网页端申请票据，桌面端交给客户端。 |
-| `apiRequest.js` | `api.get()`、`api.post()` | 发送历史、回执和下载票据请求。 |
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 005 独有 | [StudentSubmit.vue](../../source/005-submissions/web/StudentSubmit.vue) | `/student/assignments/:id`、`startHistoryDownload()` | 组合提交页、编辑器、状态、回执与历史，处理子组件事件。 |
+| 005 独有 | [StudentSubmissionEditor.vue](../../source/005-submissions/web/components/StudentSubmissionEditor.vue) | `set-answer`、`update:file`、`update:previews`、`submit 事件` | 显示答题、文件和预览图输入、检查清单及上传操作。 |
+| 005 独有 | [StudentSubmissionStatus.vue](../../source/005-submissions/web/components/StudentSubmissionStatus.vue) | `edit 事件` | 显示当前提交、教师评语、退回原因与重交入口。 |
+| 005 独有 | [StudentSubmissionReceipt.vue](../../source/005-submissions/web/components/StudentSubmissionReceipt.vue) | `show-history`、`return-to-course 事件` | 保存成功后显示编号、时间、文件、次数和返回入口。 |
+| 005 独有 | [SubmissionRecords.vue](../../source/005-submissions/web/components/SubmissionRecords.vue) | `open()`、`download()` | 查询个人或小组历史与回执，构造历史版本下载参数。 |
+| `_shared` | [FileDropZone.vue](../../source/_shared/web/shared/files/upload/FileDropZone.vue) | `onChange()`、`onDrop()` | 选择或拖入源文件，显示格式和大小限制。 |
+| `_shared` | [PreviewImagePicker.vue](../../source/_shared/web/shared/files/upload/PreviewImagePicker.vue) | `addFiles()`、`remove()`、`showPreview()` | 选择、排序、删除和预览图片。 |
+| `_shared` | [StudentDeadlineCard.vue](../../source/_shared/web/shared/business/deadlines/StudentDeadlineCard.vue) | `deadline` 属性 | 显示本次作业的有效截止，无截止时提示「暂无截止时间」。 |
+| `_shared` | [ExtensionsPanel.vue](../../source/_shared/web/shared/business/deadlines/ExtensionsPanel.vue) | `load()`、`save()`、`withdraw()` | 在学生提交页读取、申请和撤回延期。 |
+| `_shared` | [useDownload.js](../../source/_shared/web/shared/files/download/useDownload.js) | `useDownload()`、`start()` | 下载历史版本的源文件或在线作答。网页端申请票据，桌面端交给客户端。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js) | `api.get()`、`api.post()` | 发送历史、回执和下载票据请求。 |
+| `_shared` | [StuCourseview.vue](../../source/_shared/web/pages/StuCourseview.vue) | `openSubmissionPage(assignmentId)` | 从课程作业卡片打开学生提交页。 |
+| `_app` | [page-routes.js](../../source/_app/web/src/page-routes.js) | `/student/assignments/:id`、`guardPageAccess(to)` | 注册提交页入口并检查学生角色。 |
 
 ### 2. 文件校验
 
@@ -188,15 +202,15 @@ flowchart TD
 
 #### 常见文件和功能
 
-| **文件** | **方法或入口** | **作用** |
-| --- | --- | --- |
-| `StudentSubmit.vue` | `sourceCheck`、`acceptFile()`、`checklist` | 根据当前文件和作业限制计算检查结果。选文件时用这份结果提示错误，生成清单时也用它判断源文件是否合格。 |
-| `useSubmitPage.js` | `load()` | 打开页面时读取作业要求、提交资格和已有记录。需要回填旧答案或草稿时，请求转换答案。 |
-| `submitRules.js` | `checkFile()`、`buildChecklist()`、`confirmCopy()` | `checkFile()` 检查源文件后缀和大小。`buildChecklist()` 直接接收文件检查结果，列出必答题、源文件和预览图的完成情况。`confirmCopy()` 生成迟交或覆盖的弹窗文案。 |
-| `useSubmitFlow.js` | `submit()`、`intentKey()`(识别重试是否还是同一次提交)、`confirmSubmit()` | 清单通过后一次取齐本次提交的数据，供生成请求标识、预检查和上传共用。刷新资格后按需弹窗，后端预检查通过才上传。 |
-| `useSubmitPolicy.js` | `refreshPolicy()` | 向服务器查询当前能否提交、有效截止时间和是否迟交，并更新页面。 |
-| `responseChecks.js` | `checkPage()`、`checkPolicy()` | 页面加载和策略刷新收到数据后，分别调用这两个方法检查返回字段。 |
-| `apiRequest.js` | `api.get()`、`api.post()` | 发送提交页读取、答案转换、策略查询和预检查请求。 |
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 005 独有 | [StudentSubmit.vue](../../source/005-submissions/web/StudentSubmit.vue) | `sourceCheck`、`acceptFile()`、`checklist` | 根据当前文件和作业限制计算检查结果。选文件时用这份结果提示错误，生成清单时也用它判断源文件是否合格。 |
+| 005 独有 | [useSubmitPage.js](../../source/005-submissions/web/behaviors/useSubmitPage.js) | `load()` | 读取作业要求、提交资格和已有记录。有必答题时先转换旧答案或草稿，校验通过后统一更新页面。失败时保留草稿并提供重试。 |
+| 005 独有 | [submitRules.js](../../source/005-submissions/web/submitRules.js) | `checkFile()`、`buildChecklist()`、`confirmCopy()` | `checkFile()` 检查源文件后缀和大小。`buildChecklist()` 直接接收文件检查结果，列出必答题、源文件和预览图的完成情况。`confirmCopy()` 生成迟交或覆盖的弹窗文案。 |
+| 005 独有 | [useSubmitFlow.js](../../source/005-submissions/web/behaviors/useSubmitFlow.js) | `submit()`、`intentKey()`(识别重试是否还是同一次提交)、`confirmSubmit()` | 清单通过后一次取齐本次提交的数据，供生成请求标识、预检查和上传共用。刷新资格后按需弹窗，后端预检查通过才上传。 |
+| 005 独有 | [useSubmitPolicy.js](../../source/005-submissions/web/behaviors/useSubmitPolicy.js) | `refreshPolicy()` | 向服务器查询当前能否提交、有效截止时间和是否迟交，并更新页面。 |
+| 005 独有 | [responseChecks.js](../../source/005-submissions/web/responseChecks.js) | `checkPage()`、`checkPolicy()` | 页面加载和策略刷新收到数据后，分别调用这两个方法检查返回字段。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js) | `api.get()`、`api.post()` | 发送提交页读取、答案转换、策略查询和预检查请求。 |
 
 ### 3. 上传
 
@@ -223,17 +237,17 @@ flowchart TD
 
 #### 常见文件和功能
 
-| **文件** | **方法或入口** | **作用** |
-| ------ | --------- | ------ |
-| `StudentSubmit.vue` | `useChunkUpload()`、`useSubmitDraft()`、`useSubmitGuard()` | 装配上传、草稿和离页保护逻辑，把上传实例交给提交流程。 |
-| `useSubmitFlow.js` | `submit()`、`upload.start()` | 生成本次提交的请求标识并发起上传，按结果更新状态和清理草稿。 |
-| `useChunkUpload.js` | `useChunkUpload()`、`start()`、`pause()`、`cancel()` | 创建或恢复上传会话，按偏移传输分片，支持暂停、继续和取消。 |
-| `useUpload.js` | `useUpload()`、`run()`、`newRequestId()`、`intentSignature()` | 生成请求编号和内容指纹，负责普通提交与结果查询。 |
-| `uploadCache.js` | `readState()`、`writeState()`、`clearState()` | 保存上传会话和请求状态，浏览器缓存不可用时使用内存。 |
-| `useSubmitDraft.js` | `readContent()`、`saveDraft()`、`clearContent()` | 保存文字答案及上次选文件名，管理已保存内容的基线。 |
-| `useSubmitGuard.js` | `canLeave()`、`guardUnload()` | 在内容未保存或上传结果未决时提示，按操作保留草稿。 |
-| `draftStorage.js` | `readDraftText()`、`writeDraftText()` | 按当前用户与作业对应的键读写本地文字草稿。 |
-| `apiRequest.js` | `api.get()`、`api.post()`、`api.put()`、`api.delete()` | 发送会话、分片、普通提交和结果查询请求。 |
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 005 独有 | [StudentSubmit.vue](../../source/005-submissions/web/StudentSubmit.vue) | `useChunkUpload()`、`useSubmitDraft()`、`useSubmitGuard()` | 装配上传、草稿和离页保护逻辑，把上传实例交给提交流程。 |
+| 005 独有 | [useSubmitFlow.js](../../source/005-submissions/web/behaviors/useSubmitFlow.js) | `submit()`、`upload.start()` | 生成本次提交的请求标识并发起上传，按结果更新状态和清理草稿。 |
+| 005 独有 | [useSubmitDraft.js](../../source/005-submissions/web/behaviors/useSubmitDraft.js) | `readContent()`、`saveDraft()`、`clearContent()` | 保存文字答案及上次选文件名，管理已保存内容的基线。 |
+| 005 独有 | [useSubmitGuard.js](../../source/005-submissions/web/behaviors/useSubmitGuard.js) | `canLeave()`、`guardUnload()` | 在内容未保存或上传结果未决时提示，按操作保留草稿。 |
+| `_shared` | [useChunkUpload.js](../../source/_shared/web/shared/files/upload/useChunkUpload.js) | `useChunkUpload()`、`start()`、`pause()`、`cancel()` | 创建或恢复上传会话，按偏移传输分片，支持暂停、继续和取消。 |
+| `_shared` | [useUpload.js](../../source/_shared/web/shared/files/upload/useUpload.js) | `useUpload()`、`run()`、`newRequestId()`、`intentSignature()` | 生成请求编号和内容指纹，负责普通提交与结果查询。 |
+| `_shared` | [uploadCache.js](../../source/_shared/web/shared/files/upload/uploadCache.js) | `readState()`、`writeState()`、`clearState()` | 保存上传会话和请求状态，浏览器缓存不可用时使用内存。 |
+| `_shared` | [draftStorage.js](../../source/_shared/web/shared/base/draft/draftStorage.js) | `readDraftText()`、`writeDraftText()` | 按当前用户与作业对应的键读写本地文字草稿。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js) | `api.get()`、`api.post()`、`api.put()`、`api.delete()` | 发送会话、分片、普通提交和结果查询请求。 |
 
 ## 4. 后端
 
@@ -264,17 +278,17 @@ flowchart TD
 
 #### 常见文件和功能
 
-| **文件** | **方法或入口** | **作用** |
-| ------ | --------- | ------ |
-| `server.js` | `app.use()` | 挂载学生提交与下载票据路由。 |
-| `submissionApi.js` | `GET /student-page`、`POST /answer-view`、`GET /history`、`GET /receipts`、`GET /file` | 提供作业提交页、答案转换、历史、回执和文件入口。 |
-| `downloadApi.js` | `POST /downloads/ticket`、`GET /download-files/:ticket` | 核对访问权限及历史文件状态，签发下载票据并处理凭票下载。 |
-| `assignmentDetail.js` | `getAssignmentDetail()` | 读取作业详情和课程信息，供聚合提交页使用。 |
-| `submissionQueries.js` | `currentSubmission()`、`studentView()`、`historyRows()`、`receipts()`、`submissionAccess()` | 查询当前提交、历史和回执，并核对访问归属。`studentView()` 返回当前教师评语 `comment`，剔除教师分数 `score`。 |
-| `requiredAnswers.js` | `answerInput()`、`requiredAnswerValues()` | 解析题目与答案，供答题恢复及界面显示。 |
-| `submissionFiles.js` | `serveSubmissionFile()` | 下载获授权的当前或历史源文件，也可返回在线作答文本。 |
-| `submissionTables.js` | `submissionTables()` | 根据个人或小组提交返回对应的记录表、历史表和关联字段。 |
-| `db.js` | `db.prepare()` | 提供查询当前提交、历史和回执的数据库连接。 |
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 005 独有 | [submissionApi.js](../../source/005-submissions/server/submissionApi.js) | `GET /student-page`、`POST /answer-view`、`GET /history`、`GET /receipts`、`GET /file` | 提供作业提交页、答案转换、历史、回执和文件入口。 |
+| `_shared` | [downloadApi.js](../../source/_shared/server/shared/files/download/downloadApi.js) | `POST /downloads/ticket`、`GET /download-files/:ticket` | 核对访问权限及历史文件状态，签发下载票据并处理凭票下载。 |
+| `_shared` | [assignmentDetail.js](../../source/_shared/server/shared/business/assignmentDetail.js) | `getAssignmentDetail()` | 读取作业详情和课程信息，供聚合提交页使用。 |
+| `_shared` | [submissionQueries.js](../../source/_shared/server/shared/business/submissions/submissionQueries.js) | `currentSubmission()`、`studentView()`、`historyRows()`、`receipts()`、`submissionAccess()` | 查询当前提交、历史和回执，并核对访问归属。`studentView()` 返回当前教师评语 `comment`，剔除教师分数 `score`。 |
+| `_shared` | [requiredAnswers.js](../../source/_shared/server/shared/business/submissions/requiredAnswers.js) | `answerInput()`、`requiredAnswerValues()` | 解析题目与答案，供答题恢复及界面显示。 |
+| `_shared` | [submissionFiles.js](../../source/_shared/server/shared/business/submissions/submissionFiles.js) | `serveSubmissionFile()` | 下载获授权的当前或历史源文件，也可返回在线作答文本。 |
+| `_shared` | [submissionTables.js](../../source/_shared/server/shared/business/submissions/submissionTables.js) | `submissionTables()` | 根据个人或小组提交返回对应的记录表、历史表和关联字段。 |
+| `_app` | [server.js](../../source/_app/server/src/server.js) | `app.use()` | 挂载学生提交与下载票据路由。 |
+| `_app` | [db.js](../../source/_app/server/src/database/db.js) | `db.prepare()` | 提供查询当前提交、历史和回执的数据库连接。 |
 
 ### 2. 校验
 
@@ -308,17 +322,17 @@ flowchart TD
 
 #### 常见文件和功能
 
-| **文件** | **方法或入口** | **作用** |
-| ------ | --------- | ------ |
-| `submissionApi.js` | `GET /submission-policy`、`POST /submission-check` | 返回提交策略，调用上传会话服务的 checkSubmission 执行预检查。 |
-| `submissionQueries.js` | `studentContext()` | 整理当前提交资格和有效截止。 |
-| `access.js` | `assignmentAccess()`、`subjectFor()` | 核对课程、作业和提交主体权限。 |
-| `submitPermissions.js` | `canSubmitAssignment()` | 判断当前作业状态与个人或小组提交资格。 |
-| `assignmentDeadlines.js` | `getEffectiveDeadline()` | 结合原截止和批准延期计算有效截止。 |
-| `uploadSessions.js` | `checkSubmission()` | 校验题目版本、必答题及源文件和预览图清单。 |
-| `submissionSave.js` | `saveSubmission()` | 在事务内重新验证权限、版本、重交限制、答案与文件。 |
-| `requiredAnswers.js` | `answerInput()`、`requiredAnswerError()` | 校验必答题与答案结构。 |
-| `fileRules.js` | `fileSizeAllowed()`、`allowedUploadName()`、`previewCountAllowed()`、`previewFileAllowed()` | 提供文件大小、后缀及预览图约束检查。 |
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 005 独有 | [submissionApi.js](../../source/005-submissions/server/submissionApi.js) | `GET /submission-policy`、`POST /submission-check` | 返回提交策略，调用上传会话服务的 checkSubmission 执行预检查。 |
+| `_shared` | [submissionQueries.js](../../source/_shared/server/shared/business/submissions/submissionQueries.js) | `studentContext()` | 整理当前提交资格和有效截止。 |
+| `_shared` | [access.js](../../source/_shared/server/shared/business/access.js) | `assignmentAccess()`、`subjectFor()` | 核对课程、作业和提交主体权限。 |
+| `_shared` | [submitPermissions.js](../../source/_shared/server/shared/business/submissions/submitPermissions.js) | `canSubmitAssignment()` | 判断当前作业状态与个人或小组提交资格。 |
+| `_shared` | [assignmentDeadlines.js](../../source/_shared/server/shared/business/assignmentDeadlines.js) | `getEffectiveDeadline()` | 结合原截止和批准延期计算有效截止。 |
+| `_shared` | [uploadSessions.js](../../source/_shared/server/shared/files/upload/uploadSessions.js) | `checkSubmission()` | 校验题目版本、必答题及源文件和预览图清单。 |
+| `_shared` | [submissionSave.js](../../source/_shared/server/shared/business/submissions/submissionSave.js) | `saveSubmission()` | 在事务内重新验证权限、版本、重交限制、答案与文件。 |
+| `_shared` | [requiredAnswers.js](../../source/_shared/server/shared/business/submissions/requiredAnswers.js) | `answerInput()`、`requiredAnswerError()` | 校验必答题与答案结构。 |
+| `_shared` | [fileRules.js](../../source/_shared/server/shared/files/fileRules.js) | `fileSizeAllowed()`、`allowedUploadName()`、`previewCountAllowed()`、`previewFileAllowed()` | 提供文件大小、后缀及预览图约束检查。 |
 
 ### 3. 上传
 
@@ -358,18 +372,18 @@ flowchart TD
 
 #### 常见文件和功能
 
-| **文件** | **方法或入口** | **作用** |
-| ------ | --------- | ------ |
-| `server.js` | `app.use()` | 在 `/api` 下挂载普通提交和上传会话路由。 |
-| `submissionApi.js` | `POST /assignments/:id/submit`、`GET /assignments/:id/upload-status/:key` | 接收普通提交，提供保存回调和结果查询入口。 |
-| `multipartUpload.js` | `receiveSubmissionFiles()` | 解析普通 multipart 表单，整理源文件和预览图。 |
-| `uploadStream.js` | `writeUploadStream()` | 将文件流写入临时文件，并计算字节数及 SHA-256。 |
-| `requestTracking.js` | `runTrackedOperation()`、`getOperationStatus()` | 核对请求编号与内容指纹，记录、查询和重放普通请求结果。 |
-| `uploadSessionApi.js` | `POST /upload-sessions`、`GET /upload-sessions/:id`、`PUT /upload-sessions/:id/files/:fileId/chunk`、`POST /upload-sessions/:id/complete`、`DELETE /upload-sessions/:id` | 提供创建、查询、传分片、完成和取消入口。 |
-| `uploadSessions.js` | `createUploadSession()`、`getUploadSession()`、`writeUploadChunk()`、`completeUploadSession()`、`cancelUploadSession()` | 跟踪上传进度，校验分片与完整性，准备文件并在作业会话完成时调用保存服务。 |
-| `submissionSave.js` | `saveSubmission()` | 在事务内复核并写入提交、历史、预览图和回执，返回保存结果。 |
-| `submissionTables.js` | `submissionTables()` | 提供个人及小组的记录表、历史表和关联字段。 |
-| `db.js` | `db.transaction()`、`db.prepare()` | 提供数据库事务和查询，支持提交保存、请求跟踪和会话状态记录。 |
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 005 独有 | [submissionApi.js](../../source/005-submissions/server/submissionApi.js) | `POST /assignments/:id/submit`、`GET /assignments/:id/upload-status/:key` | 接收普通提交，提供保存回调和结果查询入口。 |
+| `_shared` | [multipartUpload.js](../../source/_shared/server/shared/files/upload/multipartUpload.js) | `receiveSubmissionFiles()` | 解析普通 multipart 表单，整理源文件和预览图。 |
+| `_shared` | [uploadStream.js](../../source/_shared/server/shared/files/upload/uploadStream.js) | `writeUploadStream()` | 将文件流写入临时文件，并计算字节数及 SHA-256。 |
+| `_shared` | [requestTracking.js](../../source/_shared/server/shared/files/upload/requestTracking.js) | `runTrackedOperation()`、`getOperationStatus()` | 核对请求编号与内容指纹，记录、查询和重放普通请求结果。 |
+| `_shared` | [uploadSessionApi.js](../../source/_shared/server/shared/files/upload/uploadSessionApi.js) | `POST /upload-sessions`、`GET /upload-sessions/:id`、`PUT /upload-sessions/:id/files/:fileId/chunk`、`POST /upload-sessions/:id/complete`、`DELETE /upload-sessions/:id` | 提供创建、查询、传分片、完成和取消入口。 |
+| `_shared` | [uploadSessions.js](../../source/_shared/server/shared/files/upload/uploadSessions.js) | `createUploadSession()`、`getUploadSession()`、`writeUploadChunk()`、`completeUploadSession()`、`cancelUploadSession()` | 跟踪上传进度，校验分片与完整性，准备文件并在作业会话完成时调用保存服务。 |
+| `_shared` | [submissionSave.js](../../source/_shared/server/shared/business/submissions/submissionSave.js) | `saveSubmission()` | 在事务内复核并写入提交、历史、预览图和回执，返回保存结果。 |
+| `_shared` | [submissionTables.js](../../source/_shared/server/shared/business/submissions/submissionTables.js) | `submissionTables()` | 提供个人及小组的记录表、历史表和关联字段。 |
+| `_app` | [server.js](../../source/_app/server/src/server.js) | `app.use()` | 在 `/api` 下挂载普通提交和上传会话路由。 |
+| `_app` | [db.js](../../source/_app/server/src/database/db.js) | `db.transaction()`、`db.prepare()` | 提供数据库事务和查询，支持提交保存、请求跟踪和会话状态记录。 |
 
 
 
@@ -381,9 +395,9 @@ flowchart TD
 
 **实现方法**
 
-1. `StudentSubmit.vue` 装配 `useSubmitPage.js`，由 `load()` 请求 `GET /api/assignments/:id/student-page`。切换作业时取消上一条加载请求，并用加载序号丢弃过期响应。
+1. `StudentSubmit.vue` 装配 `useSubmitPage.js`，由 `load()` 请求 `GET /api/assignments/:id/student-page`。切换作业时取消上一份作业的页面或答案转换请求，并用加载序号丢弃过期响应。
 2. `submissionApi.js` 调用 `getAssignmentDetail()` 读取作业，调用 `subjectFor()` 确定提交主体，再通过 `currentSubmission()` 和 `studentContext()` 取得当前记录与操作条件。接口返回 `{ assignment, context, submission }`，无当前记录时 `submission` 为 `null`。
-3. 前端用 `responseChecks.js` 的 `checkPage()` 检查响应，并用 `assignment.server_now` 对齐页面时间。编辑区和状态区根据作业要求、已有记录与提交资格显示对应内容。
+3. 前端用 `responseChecks.js` 的 `checkPage()` 检查响应，并用 `assignment.server_now` 对齐页面时间。`StudentDeadlineCard.vue` 显示有效截止，提交区域按校准后的时间显示迟交提醒。正式提交严格晚于有效截止时记为迟交。服务端判定的截止和迟交结果随提交记录保存。编辑区和状态区根据作业要求、已有记录与提交资格显示对应内容。
 
 ```mermaid
 flowchart TD
@@ -503,3 +517,25 @@ flowchart TD
   C --> F
 ```
 
+### 申请和撤回延期
+
+1. 在提交页的「延期申请」点击「申请延期」，按北京时间填写希望延至的时间和理由。`ExtensionsPanel.vue` 向 `POST /api/assignments/:id/extensions` 发送 `requested_deadline` 和 `reason`。
+2. 在本人仍待审批的记录上点击「撤回申请」，调用 `POST /api/extensions/:id/withdraw`。服务端核对申请人和记录状态。
+3. 操作成功后刷新记录和有效截止。资格、审批和有效截止计算见 [004 延期规则](004-assignments.md#4-延期规则)。
+
+## 6. 测试
+
+| 层级 | 测试文件 | 测试内容 |
+| --- | --- | --- |
+| Web | [web-submission-editor.test.js](../../source/005-submissions/test/web-submission-editor.test.js) | 必答题提示、文件后缀与大小、必需预览图、仅有点号和后缀的文件名。 |
+| Web | [web-submission-flow.test.js](../../source/005-submissions/test/web-submission-flow.test.js) | 取消覆盖时不上传、提交失败保留草稿并可重试、切换作业时隔离草稿。 |
+| Web | [web-submission-policy.test.js](../../source/005-submissions/test/web-submission-policy.test.js) | 归档、关闭、组内资格、重交次数、已评分限制、迟交提示和接口字段校验。 |
+| Server | [server-submission-policy.test.js](../../source/005-submissions/test/server-submission-policy.test.js) | 提交策略与学生页读取有效截止，无截止或无提交资格时跳过无关查询。 |
+| Server | [server-submission-files.test.js](../../source/005-submissions/test/server-submission-files.test.js) | 个人及小组文件名、快照组号、扩展名兼容与迟交标记。 |
+| Server | [server-submission-chunks.test.js](../../source/005-submissions/test/server-submission-chunks.test.js) | 会话授权、摘要校验、缺片处理、取消清理和完成重试的回执去重。 |
+| Server | [server-submission-upload-limits.test.js](../../source/005-submissions/test/server-submission-upload-limits.test.js) | 文件必传、超限响应、暂存与记录清理、正常上传及提交次数。 |
+| Server | [server-submission-transactions.test.js](../../source/005-submissions/test/server-submission-transactions.test.js) | 回执保存失败回滚、并发提交次数限制、评分后锁定与退回后补交。 |
+
+在 `source/` 下运行 `node --test "005-submissions/test/*.test.js"`。
+
+[通用上传重试](../../source/_shared/test/web-upload-client.test.js)、[流式写入与请求超时](../../source/_shared/test/server-upload-streaming.test.js)和[课程到批改的完整流程](../../source/_shared/test/server-complete-workflow-course-assignment-submit-grade-privacy.test.js)由跨模块测试覆盖。教师提交列表、期末权重和资料分片保存的测试分别在 [006](../../source/006-grading/test/web-submission-lists.test.js)、[007](../../source/007-summary/test/server-final-assignment-weights.test.js) 和 [009](../../source/009-materials/test/server-material-upload-sessions.test.js)。

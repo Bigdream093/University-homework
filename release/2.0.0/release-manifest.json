@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "product": "课程助手",
+  "source": {
+    "version": "2.0.0",
+    "scope": "service",
+    "source_sha256": "c30a762250050eb95cb86ed2039c51be0b7574cd441cb0c4ad8a526c378c6b5b",
+    "source_files": 221,
+    "built_at": "2026-12-11T11:02:33.439Z"
+  },
+  "desktop": {
+    "version": "2.0.0",
+    "scope": "desktop",
+    "source_sha256": "d1fc99480c748005c01f8cc86995224d393e6d9954743b47f14d4db74e735f2b",
+    "source_files": 43,
+    "built_at": "2026-12-11T11:02:33.457Z"
+  },
+  "delivery": "selected-components",
+  "targets": [
+    "browser",
+    "desktop-win-manual",
+    "server"
+  ],
+  "components": {
+    "server": {
+      "version": "2.0.0",
+      "status": "included"
+    },
+    "desktop-win": {
+      "version": "2.0.0",
+      "status": "not-built"
+    },
+    "browser": {
+      "version": "2.0.0",
+      "status": "included"
+    },
+    "desktop-win-manual": {
+      "version": "2.0.0",
+      "status": "included"
+    }
+  },
+  "compatibility": {
+    "status": "not-verified",
+    "evidence": []
+  },
+  "validation": {
+    "nas": "pending",
+    "installed_desktop_upgrade": "pending"
+  },
+  "files": [
+    {
+      "path": ".env.example",
+      "bytes": 215,
+      "sha256": "a68b737ccef6a0d4fe22393daffb67c5ccfc0e3ffd4cf12f0ed2cea0e94174d0"
+    },
+    {
+      "path": "DEPLOYMENT-VALIDATION.json",
+      "bytes": 3910,
+      "sha256": "07eded97cb5346f80eee329447452582480cde9422ec3e727ddb63ea774ac53b"
+    },
+    {
+      "path": "NAS部署说明.txt",
+      "bytes": 1569,
+      "sha256": "855f86b89bd18facd23c3f093184cd5e614ee541a2855894c2f01145227a1df6"
+    },
+    {
+      "path": "course-assistant-2.0.0-linux-amd64.tar",
+      "bytes": 102761984,
+      "sha256": "6e97e48d3d2484594799a030aea9af011bfcfe50dfc8bb6ede85cc04998b7ff2"
+    },
+    {
+      "path": "course-assistant-2.0.0-nas-build.zip",
+      "bytes": 419453,
+      "sha256": "590284295894c34bf5acafbf80a51731903849360872b5b768302518dfd4e5e1"
+    },
+    {
+      "path": "course-assistant-2.0.0-web.zip",
+      "bytes": 579390,
+      "sha256": "b9c5e801c30717bab4954425bd1a9ce45b86c61c32b773a96235d992527efa52"
+    },
+    {
+      "path": "docker-compose.yml",
+      "bytes": 1158,
+      "sha256": "e2ec871f05a44c9b19fe1c6e8073cf6df9c08a62b2c07373d977100466dcf9a8"
+    },
+    {
+      "path": "发布说明.md",
+      "bytes": 1847,
+      "sha256": "38f61e50c47edb793fc2ba4b170b9ba3d1a8136b655c6990e72f62678822ef87"
+    },
+    {
+      "path": "课程助手-Setup-2.0.0.exe",
+      "bytes": 3752616,
+      "sha256": "3fe8a68d0d67813e747be329aade514a068e59dde50c0abd468e869544270148"
+    },
+    {
+      "path": "课程助手-浏览器版.html",
+      "bytes": 8701,
+      "sha256": "3ca2769951858a3a3a08e043c92b07241ea3ce05acd34a399dcc780cf31ccd48"
+    }
+  ]
+}

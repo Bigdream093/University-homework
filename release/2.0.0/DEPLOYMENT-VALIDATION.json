@@ -1,0 +1,106 @@
+{
+  "version": "2.0.0",
+  "status": "partial",
+  "browserRunStartedAt": "2026-12-11T10:21:20.849Z",
+  "environment": "isolated local Windows x64, Node.js 24.24.0",
+  "nasModified": false,
+  "productionDataUsed": false,
+  "source": {
+    "localHead": "383f58c70594550348a1fc9f5a737fb9d82fd082",
+    "localHeadVersion": "1.8.5",
+    "buildInput": "uncommitted 2.0.0 working tree",
+    "serviceSourceSha256": "c30a762250050eb95cb86ed2039c51be0b7574cd441cb0c4ad8a526c378c6b5b",
+    "serviceSourceFiles": 221,
+    "desktopSourceSha256": "d1fc99480c748005c01f8cc86995224d393e6d9954743b47f14d4db74e735f2b",
+    "githubMain": "9f4104f14378c73212f44a91a5713f7d4eda98c6",
+    "githubMainRelease": "1.8.0",
+    "versionRefFoundLocallyOrOnCheckedRepository": false
+  },
+  "npmTest": {
+    "status": "passed",
+    "serverPassed": 153,
+    "webPassed": 163,
+    "releasePassed": 11,
+    "failed": 0
+  },
+  "web": {
+    "status": "passed",
+    "archive": "course-assistant-2.0.0-web.zip",
+    "target": "extracted production dist served by the matching isolated Express backend",
+    "browser": "Chrome 158.0.8127.109",
+    "playwright": "1.62.1",
+    "browserPassed": 26,
+    "browserFailed": 0,
+    "browserSkipped": 0,
+    "browserFlaky": 0,
+    "browserRunnerExitCode": 0,
+    "healthVersion": "2.0.0",
+    "healthBuildFingerprintMatches": true,
+    "archiveRetainedInRelease": true,
+    "repackedArchiveSmoke": "passed: health endpoint and Chrome suite executed on port 12345",
+    "productionPackageVerifiedAtPort": 12345
+  },
+  "browserLauncher": {
+    "status": "fresh-build-hash-matched",
+    "sha256": "3ca2769951858a3a3a08e043c92b07241ea3ce05acd34a399dcc780cf31ccd48",
+    "previousDefaultAddressMigrates": true
+  },
+  "nasBuildArchive": {
+    "status": "single-container-static-checks-passed",
+    "archive": "course-assistant-2.0.0-nas-build.zip",
+    "sourceFingerprintMatches": true,
+    "composeYamlParsed": true,
+    "publishesApplicationPort": 12345,
+    "containerPort": 12345,
+    "defaultTrustedProxyHops": 0,
+    "nginxContainerRequired": false,
+    "dockerComposeConfigPassed": true,
+    "utf8ReadmeNameVerifiedByExtraction": true
+  },
+  "backupRestore": {
+    "status": "passed",
+    "receiptCount": 1,
+    "grade": 77,
+    "attachmentSha256Matches": true,
+    "foreignKeyErrors": 0,
+    "scope": "previous 2.0.0 build"
+  },
+  "windowsDesktop": {
+    "applicationStatus": "compiled",
+    "target": "x86_64-pc-windows-msvc",
+    "productVersion": "2.0.0",
+    "applicationSha256": "ddb7f4aa0c07781d57a2094d946eb06dfbfd4be67c8af4815b2b9e9e22eaa567",
+    "installerStatus": "built-and-file-verified",
+    "nsisCacheVerified": true,
+    "nsisVersion": "3.13",
+    "installerFile": "课程助手-Setup-2.0.0.exe",
+    "installerBytes": 3752616,
+    "installerSha256": "3fe8a68d0d67813e747be329aade514a068e59dde50c0abd468e869544270148",
+    "installMode": "currentUser",
+    "delivery": "manual-install",
+    "defaultServerPort": 12345
+  },
+  "blocked": {
+    "productionDependencyAudit": "npm audit advisory request timed out at the local proxy. No audit result was obtained."
+  },
+  "notTested": [
+    "single-container Docker Compose startup",
+    "Windows desktop installation",
+    "production NAS deployment and migration of real data"
+  ],
+  "servicePort": 12345,
+  "nasOfflineImage": {
+    "status": "archive-verified",
+    "archive": "course-assistant-2.0.0-linux-amd64.tar",
+    "tag": "course-assistant:2.0.0",
+    "platform": "linux/amd64",
+    "port": 12345,
+    "bytes": 102761984,
+    "sha256": "6e97e48d3d2484594799a030aea9af011bfcfe50dfc8bb6ede85cc04998b7ff2",
+    "layerCount": 14,
+    "verifiedBlobs": 20,
+    "sourceSha256": "c30a762250050eb95cb86ed2039c51be0b7574cd441cb0c4ad8a526c378c6b5b",
+    "nativeSqliteArchitecture": "x86-64 ELF",
+    "containerStartup": "not-tested"
+  }
+}

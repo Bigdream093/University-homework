@@ -1,0 +1,98 @@
+/* Component styles are loaded per route, so the theme outranks their root defaults. */
+:root:root {
+  --el-color-white: var(--color-surface);
+  --el-color-primary: var(--color-primary);
+  --el-color-primary-light-3: var(--color-primary-hover);
+  --el-color-primary-light-5: var(--color-border-control);
+  --el-color-primary-light-7: var(--color-primary-border);
+  --el-color-primary-light-8: var(--color-primary-border);
+  --el-color-primary-light-9: var(--color-primary-soft);
+  --el-color-primary-dark-2: var(--color-primary-active);
+  --el-text-color-primary: var(--color-text);
+  --el-text-color-regular: var(--color-text-secondary);
+  --el-text-color-secondary: var(--color-text-muted);
+  --el-text-color-placeholder: var(--color-text-muted);
+  --el-text-color-disabled: var(--color-disabled-text);
+  --el-bg-color: var(--color-surface);
+  --el-bg-color-page: var(--color-canvas);
+  --el-bg-color-overlay: var(--color-surface);
+  --el-border-color: var(--color-border-control);
+  --el-border-color-light: var(--color-border);
+  --el-border-color-lighter: var(--color-border);
+  --el-border-color-extra-light: var(--color-border);
+  --el-border-color-dark: var(--color-border-control);
+  --el-border-color-darker: var(--color-border-control);
+  --el-fill-color: var(--color-surface-subtle);
+  --el-fill-color-light: var(--color-surface-subtle);
+  --el-fill-color-lighter: var(--color-canvas);
+  --el-fill-color-extra-light: var(--color-canvas);
+  --el-fill-color-dark: var(--color-neutral-bg);
+  --el-fill-color-darker: var(--color-neutral-border);
+  --el-fill-color-blank: var(--color-surface);
+  --el-disabled-bg-color: var(--color-disabled-bg);
+  --el-disabled-text-color: var(--color-disabled-text);
+  --el-disabled-border-color: var(--color-border);
+  --el-mask-color: var(--color-overlay);
+  --el-overlay-color-lighter: var(--color-overlay);
+  --el-box-shadow: 0 12px 32px var(--color-shadow);
+  --el-box-shadow-light: 0 8px 20px var(--color-shadow);
+  --el-box-shadow-lighter: 0 4px 12px var(--color-shadow);
+  --el-box-shadow-dark: 0 16px 40px var(--color-shadow);
+  --el-color-success: var(--color-success-fg);
+  --el-color-success-light-3: color-mix(in srgb, var(--color-success-fg), var(--color-text) 15%);
+  --el-color-success-light-5: var(--color-border-control);
+  --el-color-success-light-7: var(--color-success-border);
+  --el-color-success-light-8: var(--color-success-border);
+  --el-color-success-light-9: var(--color-success-bg);
+  --el-color-success-dark-2: color-mix(in srgb, var(--color-success-fg), var(--color-text) 32%);
+  --el-color-warning: var(--color-warning-fg);
+  --el-color-warning-light-3: color-mix(in srgb, var(--color-warning-fg), var(--color-text) 15%);
+  --el-color-warning-light-5: var(--color-border-control);
+  --el-color-warning-light-7: var(--color-warning-border);
+  --el-color-warning-light-8: var(--color-warning-border);
+  --el-color-warning-light-9: var(--color-warning-bg);
+  --el-color-warning-dark-2: color-mix(in srgb, var(--color-warning-fg), var(--color-text) 32%);
+  --el-color-danger: var(--color-danger-fg);
+  --el-color-danger-light-3: color-mix(in srgb, var(--color-danger-fg), var(--color-text) 15%);
+  --el-color-danger-light-5: var(--color-border-control);
+  --el-color-danger-light-7: var(--color-danger-border);
+  --el-color-danger-light-8: var(--color-danger-border);
+  --el-color-danger-light-9: var(--color-danger-bg);
+  --el-color-danger-dark-2: color-mix(in srgb, var(--color-danger-fg), var(--color-text) 32%);
+  --el-color-error: var(--color-danger-fg);
+  --el-color-error-light-3: color-mix(in srgb, var(--color-danger-fg), var(--color-text) 15%);
+  --el-color-error-light-5: var(--color-border-control);
+  --el-color-error-light-7: var(--color-danger-border);
+  --el-color-error-light-8: var(--color-danger-border);
+  --el-color-error-light-9: var(--color-danger-bg);
+  --el-color-error-dark-2: color-mix(in srgb, var(--color-danger-fg), var(--color-text) 32%);
+  --el-color-info: var(--color-info-fg);
+  --el-color-info-light-3: color-mix(in srgb, var(--color-info-fg), var(--color-text) 15%);
+  --el-color-info-light-5: var(--color-border-control);
+  --el-color-info-light-7: var(--color-info-border);
+  --el-color-info-light-8: var(--color-info-border);
+  --el-color-info-light-9: var(--color-info-bg);
+  --el-color-info-dark-2: color-mix(in srgb, var(--color-info-fg), var(--color-text) 32%);
+}
+
+:where(button, a[href], [role='button'], [role='tab']):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.el-button.is-disabled,
+.el-button.is-disabled:hover {
+  --el-button-disabled-bg-color: var(--color-disabled-bg);
+  --el-button-disabled-text-color: var(--color-disabled-text);
+  --el-button-disabled-border-color: var(--color-border);
+}
+
+.el-tag.status-neutral {
+  --el-tag-text-color: var(--color-neutral-fg);
+  --el-tag-bg-color: var(--color-neutral-bg);
+  --el-tag-border-color: var(--color-neutral-border);
+}
+
+.download-progress-paused.el-progress .el-progress-bar__inner {
+  background-color: var(--color-neutral-fg);
+}

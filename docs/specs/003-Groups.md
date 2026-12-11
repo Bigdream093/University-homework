@@ -39,13 +39,15 @@
 
 1. **创建或加入课程小组**　从「小组」查看当前组队状态和人数要求。开放期间可创建自动编号的小组、选填名称后缀，或申请加入已有小组、接受邀请。
 
-2. **管理当前小组**　开放期间，组长可修改名称后缀、邀请同学、处理申请和移交组长，成员可以退出小组。停止组队或锁定后，学生可查看当前小组；教师再次 
+2. **管理当前小组**　开放期间，组长可修改名称后缀、邀请同学、处理申请和移交组长，成员可以退出小组。停止组队或锁定后，学生可查看当前小组；教师再次
 
    ​                         开放后可继续组队。
 
 ---
 
 ## 2. 界面设计
+
+编号标签使用中性色，当前选中的成员和组队操作使用靛蓝。锁定状态和不可用操作通过文字与控件状态显示。
 
 ### 页面状态与显示规则
 
@@ -143,15 +145,18 @@ flowchart TD
 
 ### 常见文件和功能
 
-| 文件 | 方法或入口 | 作用 |
-| --- | --- | --- |
-| [TchCourseview.vue](../../source/web/src/pages/TchCourseview.vue) | `tabDefs` | 「分组」选项卡加载 `GroupFormation.vue`。作业发布课程的「管理课程小组」也使用该组件。 |
-| [StuCourseview.vue](../../source/web/src/pages/StuCourseview.vue) | `tabDefs` 中的 `groups` | 「小组」选项卡加载 `CourseGroups.vue`。 |
-| [GroupFormation.vue](../../source/web/src/modules/course/groups/GroupFormation.vue) | `load()`、`refreshAll()`、`open(group)`、`toggleMember(student, checked)` | 读取课程小组和学生名单。「刷新」同时更新名单和组队状态。建组或编辑时同步候选成员与已选成员。 |
-| | `save()`、`remove(group)`、`moveMember()`、`group-actions` 插槽 | 保存、删除和调组。通过插槽把「创建小组」「刷新」放入组队工具栏左侧。 |
-| [CourseGroups.vue](../../source/web/src/modules/course/groups/CourseGroups.vue) | `load()`、`act(action, fields)`、`toggleFormation()`、`openFormation()`、`completeFormation()` | 教师端控制组队开关、保存人数规则和锁定。显示人数范围可行性提示，并根据接口返回的问题禁用锁定。 |
-| | `promptAction()`、`act(action, fields)` | 学生端显示本组、可招募小组和申请邀请，并提交建组、申请、邀约、退出等操作。 |
-| [GroupMemberList.vue](../../source/web/src/shared/business/groups/GroupMemberList.vue) | `members`、`leaderId`、`status` 和 `actions` 插槽 | 复用姓名、学号和组长标记。调用组件可加上调组、移除等操作。 |
+| 归属 | 文件 | 方法或入口 | 作用 |
+| --- | --- | --- | --- |
+| 003 独有 | [GroupFormation.vue](../../source/003-groups/web/GroupFormation.vue) | `load()`、`refreshAll()`、`open(group)`、`toggleMember(student, checked)` | 读取课程小组和学生名单。「刷新」同时更新名单和组队状态。建组或编辑时同步候选成员与已选成员。 |
+| 003 独有 | | `save()`、`remove(group)`、`moveMember()`、`group-actions` 插槽 | 保存、删除和调组。通过插槽把「创建小组」「刷新」放入组队工具栏左侧。 |
+| 003 独有 | [CourseGroups.vue](../../source/003-groups/web/CourseGroups.vue) | `load()`、`act(action, fields)`、`toggleFormation()`、`openFormation()`、`completeFormation()` | 教师端控制组队开关、保存人数规则和锁定。显示人数范围可行性提示，并根据接口返回的问题禁用锁定。 |
+| 003 独有 | | `promptAction()`、`act(action, fields)` | 学生端显示本组、可招募小组和申请邀请，并提交建组、申请、邀约、退出等操作。 |
+| `_shared` | [TchCourseview.vue](../../source/_shared/web/pages/TchCourseview.vue) | `tabDefs` | 「分组」选项卡加载 `GroupFormation.vue`。作业发布课程的「管理课程小组」也使用该组件。 |
+| `_shared` | [StuCourseview.vue](../../source/_shared/web/pages/StuCourseview.vue) | `tabDefs` 中的 `groups` | 「小组」选项卡加载 `CourseGroups.vue`。 |
+| `_shared` | [GroupMemberList.vue](../../source/_shared/web/shared/business/groups/GroupMemberList.vue) | `members`、`leaderId`、`status` 和 `actions` 插槽 | 复用姓名、学号和组长标记。调用组件可加上调组、移除等操作。 |
+| `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js) | `api`、`messageOf(error)` | 发送课程分组请求并提取接口错误提示。 |
+| `_shared` | [useRefresh.js](../../source/_shared/web/shared/ui/list/useRefresh.js) | `useRefresh(load)` | 触发教师分组页的数据刷新。 |
+| `_app` | [page-routes.js](../../source/_app/web/src/page-routes.js) | 师生课程详情路由、`guardPageAccess(to)` | 注册师生课程详情入口并校验账户角色，综合页内再装配分组栏目。 |
 
 ---
 
@@ -163,9 +168,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    S["server.js"] --> R["course/groups/groupApi.js"]
-    R -->|状态与组队操作| F["course/groups/formation.js"]
-    R -->|课程小组查询与维护| G["course/groups/courseGroups.js"]
+    S["server.js"] --> R["groupApi.js"]
+    R -->|状态与组队操作| F["formation.js"]
+    R -->|课程小组查询与维护| G["courseGroups.js"]
     F -->|查组、建组、编号| G
     F -->|校验当前课程名单| H["shared/business/groupMembers.js"]
     G -->|读取课程小组及成员| H
@@ -174,16 +179,19 @@ flowchart TD
 
 ### 常见文件和功能
 
-| 文件 | 方法或接口 | 作用 |
-| --- | --- | --- |
-| [server.js](../../source/server/src/server.js) | `groupApi` | 将课程组队与课程小组接口注册到 `/api`。 |
-| [course/groups/groupApi.js](../../source/server/src/modules/course/groups/groupApi.js) | `GET /api/courses/:id/group-formation`、`POST /api/courses/:id/group-formation` | 读取组队状态或提交操作，交给 `formation.js` 处理。 |
-| | 查询、新建、编辑、删除课程小组 | 负责路由和身份检查，调用 `courseGroups.js` 查询或写入。 |
-| [course/groups/formation.js](../../source/server/src/modules/course/groups/formation.js) | `getGroupFormation(courseId, user)` | 教师端返回有效在课人数、未组队名单和当前名单问题。学生端按权限返回本组、招募小组和申请邀请。 |
-| | `applyGroupFormationAction(courseId, user, body)` | 在事务中处理开始、停止、锁定、调组和学生组队操作。`save_rules` 只允许在组队开放期间执行，避免旧页面误开组队。 |
-| [course/groups/courseGroups.js](../../source/server/src/modules/course/groups/courseGroups.js) | `listCourseGroups()`、`createGroup()`、`updateGroup()`、`removeGroup()`、`groupTitle()` | 维护当前课程小组，分配组号，校验成员、容量和组长。教师调整已锁定的分组时会记录原因。 |
-| [groupMembers.js](../../source/server/src/shared/business/groupMembers.js) | `courseGroupsWithMembers()`、`courseGroupingIssue()` | 读取课程小组及成员，共用全班名单校验，检查有效在课学生是否全部且唯一入组、人数是否合规、组长是否有效。 |
-| [course/members/deletion.js](../../source/server/src/modules/course/members/deletion.js) | `removeStudent(courseId, studentId, user)` | 退课时清理课程组成员和待处理请求，必要时调整课程组长或移除空组。 |
+| 归属 | 文件 | 方法或接口 | 作用 |
+| --- | --- | --- | --- |
+| 003 独有 | [groupApi.js](../../source/003-groups/server/groupApi.js) | `GET /api/courses/:id/group-formation`、`POST /api/courses/:id/group-formation` | 读取组队状态或提交操作，交给 `formation.js` 处理。 |
+| 003 独有 | | 查询、新建、编辑、删除课程小组 | 负责路由和身份检查，调用 `courseGroups.js` 查询或写入。 |
+| 003 独有 | [formation.js](../../source/003-groups/server/formation.js) | `getGroupFormation(courseId, user)` | 教师端返回有效在课人数、未组队名单和当前名单问题。学生端按权限返回本组、招募小组和申请邀请。 |
+| 003 独有 | | `applyGroupFormationAction(courseId, user, body)` | 在事务中处理开始、停止、锁定、调组和学生组队操作。`save_rules` 只允许在组队开放期间执行，避免旧页面误开组队。 |
+| 003 独有 | [courseGroups.js](../../source/003-groups/server/courseGroups.js) | `listCourseGroups()`、`createGroup()`、`updateGroup()`、`removeGroup()`、`groupTitle()` | 维护当前课程小组，分配组号，校验成员、容量和组长。教师调整已锁定的分组时会记录原因。 |
+| `_shared` | [groupMembers.js](../../source/_shared/server/shared/business/groupMembers.js) | `courseGroupsWithMembers()`、`courseGroupingIssue()` | 读取课程小组及成员，共用全班名单校验，检查有效在课学生是否全部且唯一入组、人数是否合规、组长是否有效。 |
+| `_shared` | [access.js](../../source/_shared/server/shared/business/access.js) | `courseAccess(courseId, user, options)` | 校验课程归属、访问权限与归档后的写入限制。 |
+| `_shared` | [requireAuth.js](../../source/_shared/server/shared/base/requireAuth.js) | `auth(req, res, next)` | 校验登录凭证，向分组路由提供当前用户。 |
+| `_app` | [server.js](../../source/_app/server/src/server.js) | `groupApi` | 将课程组队与课程小组接口注册到 `/api`。 |
+| `_app` | [database/db.js](../../source/_app/server/src/database/db.js) | `db` | 提供课程小组、成员、申请与邀请使用的 SQLite 连接。 |
+| 002 课程管理 | [members/deletion.js](../../source/002-courses/server/members/deletion.js) | `removeStudent(courseId, studentId, user)` | 退课时清理课程组成员和待处理请求，必要时调整课程组长或移除空组。 |
 
 ---
 
@@ -256,3 +264,15 @@ flowchart TD
 
 ---
 
+## 6. 测试
+
+| 层级 | 测试文件 | 测试内容 |
+| --- | --- | --- |
+| Web | [web-group-management.test.js](../../source/003-groups/test/web-group-management.test.js) | 教师创建小组时，保存进行中连续点击只提交一次。 |
+| Web | [web-group-formation.test.js](../../source/003-groups/test/web-group-formation.test.js) | 固定人数设置、停止组队、锁定提示，以及学生申请后和关闭后的页面状态。 |
+| Server | [server-group-formation.test.js](../../source/003-groups/test/server-group-formation.test.js) | 组长停用后拒绝申请和接受邀请，停止组队后拒绝旧页面保存规则。 |
+| Server | [server-group-management.test.js](../../source/003-groups/test/server-group-management.test.js) | 删除小组的锁定限制、成员和组长校验、名单更新失败时的事务回滚。 |
+
+在 `source/` 下运行 `node --test "003-groups/test/*.test.js"`。
+
+相关测试还覆盖[锁定名单与作业发布](../../source/_shared/test/server-fixed-groups-require-exact-sizes-first-publication-requires.test.js)、[作业快照提交人校验](../../source/004-assignments/test/server-assignment-snapshots.test.js)、[退选后的名单快照与提交人调整](../../source/_shared/test/server-student-formation-batch-closing-frozen-roster-submitter.test.js)，以及[作业草稿返回后的分组刷新](../../source/_shared/test/web-group-draft-refreshes-on-return.test.js)。
