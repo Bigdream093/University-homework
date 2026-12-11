@@ -6,20 +6,20 @@
     "scope": "service",
     "source_sha256": "c30a762250050eb95cb86ed2039c51be0b7574cd441cb0c4ad8a526c378c6b5b",
     "source_files": 221,
-    "built_at": "2026-12-11T11:02:33.439Z"
+    "built_at": "2026-12-11T12:28:18.085Z"
   },
   "desktop": {
     "version": "2.0.0",
     "scope": "desktop",
-    "source_sha256": "d1fc99480c748005c01f8cc86995224d393e6d9954743b47f14d4db74e735f2b",
+    "source_sha256": "95c7bf54e7e6d5afb2104e1e3c5fcbd7dfeb5b63bcb85f2479d4faed832487c3",
     "source_files": 43,
-    "built_at": "2026-12-11T11:02:33.457Z"
+    "built_at": "2026-12-11T12:28:18.095Z"
   },
   "delivery": "selected-components",
   "targets": [
-    "browser",
+    "server",
     "desktop-win-manual",
-    "server"
+    "browser"
   ],
   "components": {
     "server": {
@@ -55,8 +55,8 @@
     },
     {
       "path": "DEPLOYMENT-VALIDATION.json",
-      "bytes": 3910,
-      "sha256": "07eded97cb5346f80eee329447452582480cde9422ec3e727ddb63ea774ac53b"
+      "bytes": 4312,
+      "sha256": "f29085aca4a21d2e8d80d2d06d0af05c85b6fa906de9adb6e1e6fc6091ea59c9"
     },
     {
       "path": "NAS部署说明.txt",
@@ -84,19 +84,24 @@
       "sha256": "e2ec871f05a44c9b19fe1c6e8073cf6df9c08a62b2c07373d977100466dcf9a8"
     },
     {
+      "path": "nas-deploy/phase1-validate.yaml",
+      "bytes": 1079,
+      "sha256": "3f19f45a3ae9c48e925cee100cd10aa90c4abd6653b612c2eef6a9a79c0ba99c"
+    },
+    {
       "path": "发布说明.md",
       "bytes": 1847,
       "sha256": "38f61e50c47edb793fc2ba4b170b9ba3d1a8136b655c6990e72f62678822ef87"
     },
     {
       "path": "课程助手-Setup-2.0.0.exe",
-      "bytes": 3752616,
-      "sha256": "3fe8a68d0d67813e747be329aade514a068e59dde50c0abd468e869544270148"
+      "bytes": 3748345,
+      "sha256": "57e8cca85531b2e8ccbf11af9446d87751595eb3ebb99d867493a56ec0332d12"
     },
     {
       "path": "课程助手-浏览器版.html",
-      "bytes": 8701,
-      "sha256": "3ca2769951858a3a3a08e043c92b07241ea3ce05acd34a399dcc780cf31ccd48"
+      "bytes": 8691,
+      "sha256": "ab695de14a0812fa82da20712f3593bd9ee54579e62278a7517639d73919f262"
     }
   ]
 }

@@ -42,7 +42,7 @@
   },
   "browserLauncher": {
     "status": "fresh-build-hash-matched",
-    "sha256": "3ca2769951858a3a3a08e043c92b07241ea3ce05acd34a399dcc780cf31ccd48",
+    "sha256": "ab695de14a0812fa82da20712f3593bd9ee54579e62278a7517639d73919f262",
     "previousDefaultAddressMigrates": true
   },
   "nasBuildArchive": {
@@ -69,13 +69,13 @@
     "applicationStatus": "compiled",
     "target": "x86_64-pc-windows-msvc",
     "productVersion": "2.0.0",
-    "applicationSha256": "ddb7f4aa0c07781d57a2094d946eb06dfbfd4be67c8af4815b2b9e9e22eaa567",
+    "applicationSha256": "8ac71c8b1b0ac87efda0da61e8d0a7056f884b54218cbb73976b51150615428a",
     "installerStatus": "built-and-file-verified",
     "nsisCacheVerified": true,
     "nsisVersion": "3.13",
     "installerFile": "课程助手-Setup-2.0.0.exe",
-    "installerBytes": 3752616,
-    "installerSha256": "3fe8a68d0d67813e747be329aade514a068e59dde50c0abd468e869544270148",
+    "installerBytes": 3748345,
+    "installerSha256": "57e8cca85531b2e8ccbf11af9446d87751595eb3ebb99d867493a56ec0332d12",
     "installMode": "currentUser",
     "delivery": "manual-install",
     "defaultServerPort": 12345
@@ -102,5 +102,18 @@
     "sourceSha256": "c30a762250050eb95cb86ed2039c51be0b7574cd441cb0c4ad8a526c378c6b5b",
     "nativeSqliteArchitecture": "x86-64 ELF",
     "containerStartup": "not-tested"
+  },
+  "publicRedaction": {
+    "appliesTo": [
+      "课程助手-Setup-2.0.0.exe",
+      "课程助手-浏览器版.html"
+    ],
+    "defaultServerHost": "nas.local",
+    "changes": [
+      "桌面端与浏览器入口默认地址改为 http://nas.local:12345",
+      "按同一源码重编 Windows 安装包",
+      "浏览器入口由本地模板重新生成"
+    ],
+    "note": "原始发布环境的真实主机名已从公开交付物中移除；sha256 字段均为脱敏后重新构建的产物。"
   }
 }

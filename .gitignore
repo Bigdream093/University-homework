@@ -41,3 +41,6 @@ Thumbs.db
 
 source/_app/server/build-info.json
 source/test-results/
+
+# 本地部署探针与临时数据
+release/_local/
