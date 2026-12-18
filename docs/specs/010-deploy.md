@@ -1,6 +1,6 @@
 # 010 · 部署与运行维护
 
-部署和交付的操作步骤统一见 [部署操作手册](../../release/deploy/README.md)。本篇说明 Windows 与浏览器入口、NAS 运行、文件职责和验证边界。应用内师生手册见 [011 帮助菜单](011-help.md)。
+部署和交付的操作步骤统一见 [部署操作手册](../../release/deploy/README.md)。本篇说明 Windows 与浏览器入口、NAS 运行、文件职责和验证边界。登录帮助和学生手册见 [011 帮助菜单](011-help.md)。
 
 ## 1. 模块功能
 
@@ -15,17 +15,15 @@
 
 | 页面或状态 | 显示与可用操作 |
 | --- | --- |
-| Windows 安装与开始菜单 | 显示「课程助手」和「课程助手连接设置」。首次打开使用默认地址，之后读取已保存地址。 |
-| Windows 连接设置 | 提供「打开课程助手」「修改服务器地址」「恢复默认地址」。校验并探测新地址失败时保留原设置。NAS 不可达时仍能打开本地设置。 |
-| 浏览器入口 | 提供同样三个操作。即使本地 HTML 无法持久化设置，也可以使用当次填写的地址打开网页。 |
-| 登录与下载 | Windows 提供系统保存和清除凭据、原生下载任务及本机下载记录。浏览器使用自己的下载记录。 |
-| 客户端更新 | Windows 窗口原生菜单「帮助 → 检查客户端更新」显示版本和说明，确认后安装。应用顶栏「帮助」显示师生手册。 |
+| Windows 安装与开始菜单 | 只显示「课程助手」。首次打开使用默认地址，之后读取已保存地址。在软件顶部选择「服务器」→「修改服务器地址」。 |
+| Windows 连接设置 | 提供「打开课程助手」「修改服务器地址」「恢复默认地址」。仅接受 HTTP 根地址。省略协议时补全 http://。校验或探测失败时保留原设置。NAS 不可达时仍能打开本地设置。 |
+| 浏览器入口 | 打开 HTML 后在当前标签页直接进入固定 NAS 地址。入口本身不显示连接界面，也不读取或保存地址设置。 |
+| 登录与下载 | Windows 通过系统凭据管理器记住账号和密码，支持清除、原生下载及本机下载记录。浏览器使用自己的下载记录。 |
+| 客户端版本 | Windows 窗口菜单「帮助 → 关于课程助手」显示软件名称和版本号。仅学生端顶栏显示「帮助」。 |
 
-| Windows 连接设置 | 独立浏览器入口 |
-| --- | --- |
-| ![Windows 连接设置](../assets/screenshots/010-windows-setup.png) | ![独立浏览器入口](../assets/screenshots/010-browser-entry.png) |
+![Windows 连接设置](../assets/screenshots/010-windows-setup.png)
 
-品牌图标分别由 [Windows ICO](../../release/deploy/desktop/src-tauri/icons/course-assistant/icon.ico)、[连接设置 PNG](../../release/deploy/desktop/src-tauri/local-pages/course-assistant.png) 和 [Web SVG](../../source/_app/web/public/course-assistant.svg) 提供。两种入口构建时读取共用主题。
+品牌图标分别由 [Windows ICO](../../release/deploy/desktop/src-tauri/icons/course-assistant/icon.ico)、[连接设置 PNG](../../release/deploy/desktop/src-tauri/local-pages/course-assistant.png) 和 [Web SVG](../../source/_app/web/public/course-assistant.svg) 提供。Windows 连接设置构建时读取共用主题；浏览器入口不渲染界面。
 
 ## 3. 前端
 
@@ -41,20 +39,25 @@ flowchart TD
 | 文件 | 职责 |
 | --- | --- |
 | [setup.html](../../release/deploy/desktop/src-tauri/local-pages/setup.html)、[index.html](../../release/deploy/desktop/src-tauri/local-pages/index.html) | Windows 本地入口和设置页。调用 `get_settings`、`test_server`、`save_server` 读取、探测并保存地址。 |
-| [launcher.html](../../release/deploy/desktop/local-browser/launcher.html)、[prepare-browser-release.cjs](../../release/deploy/desktop/scripts/prepare-browser-release.cjs) | 浏览器入口和构建脚本，内嵌主题、图标与默认地址。 |
+| [launcher.html](../../release/deploy/desktop/local-browser/launcher.html)、[prepare-browser-release.cjs](../../release/deploy/desktop/scripts/prepare-browser-release.cjs) | 固定地址的浏览器跳转 HTML 和交付生成脚本，不读取 Windows 设置。 |
 | [bridge.js](../../release/deploy/desktop/src-tauri/src/bridge.js)、[setup.json](../../release/deploy/desktop/src-tauri/capabilities/setup.json)、[remote-main.json](../../release/deploy/desktop/src-tauri/capabilities/remote-main.json) | 分别约束设置窗口和业务窗口的原生命令，提供凭据、下载和更新桥接。 |
-| [LoginView.vue](../../source/001-identity/web/LoginView.vue)、[page-routes.js](../../source/_app/web/src/page-routes.js) | 登录和角色路由。桌面凭据可用时显示记住与清除选项。 |
+| [LoginView.vue](../../source/001-identity/web/LoginView.vue)、[page-routes.js](../../source/_app/web/src/page-routes.js) | 登录和角色路由。Windows 已保存的密码以圆点占位，可直接登录。只有手动输入的密码可切换明文显示。 |
 | [useDownload.js](../../source/_shared/web/shared/files/download/useDownload.js)、[DownloadHistory.vue](../../source/_shared/web/shared/files/download/DownloadHistory.vue) | 分发浏览器或 Windows 下载，展示本机下载记录和文件状态。 |
 
-切换服务器后，Windows 重建业务窗口，用户在新站点重新登录。桥接按窗口和获准来源校验，凭据和任务按服务器来源隔离。下载记录还按账号隔离。找不到原文件时显示「文件已移动或删除」，保存位置不可访问时另行提示。资料下载统计见 [009 课程资料](009-materials.md)。
+Windows 默认地址由 [server-default.txt](../../release/deploy/desktop/src-tauri/local-pages/server-default.txt) 提供，旧默认主机 nas.local 的 34567 和 12345 端口继续迁移，其他有效的自定义 HTTP 根地址保留。旧凭据不跨服务器复制。独立浏览器入口由 launcher.html 固定跳转至现有 NAS，不加载旧地址设置。
+
+切换服务器后，Windows 导航到新服务器，用户在新站点重新登录。桥接按窗口和获准来源校验，凭据和任务按服务器来源隔离。下载记录还按账号隔离。找不到原文件时显示「文件已移动或删除」，保存位置不可访问时另行提示。资料下载统计见 [009 课程资料](009-materials.md)。
 
 ## 4. 后端
+
+[2.0.1 随包配置](../../release/2.0.1/docker-compose.yml)只启动业务容器，Windows 安装包采用手动分发。[通用离线模板](../../release/deploy/nas/offline/docker-compose.yml)还启动 Nginx，需另备代理镜像、配置和更新目录。两种配置均占用宿主机 12345 端口，同一地址只选一种。
 
 ```mermaid
 flowchart TD
   C["源码 Compose"] --> D["Dockerfile 与构建记录"]
   D --> A["Web/API 镜像"]
-  O["离线 Compose"] --> A
+  P["2.0.1 随包 Compose"] -->|12345 直连| A
+  O["通用离线模板"] --> A
   O --> N["Nginx 与更新目录"]
   N -->|代理请求| A
   A --> V["持久数据库和附件"]
@@ -65,11 +68,11 @@ flowchart TD
 | Windows 外壳 | [main.rs](../../release/deploy/desktop/src-tauri/src/main.rs)、[download_history.rs](../../release/deploy/desktop/src-tauri/src/download_history.rs) 处理窗口来源、下载、凭据和更新。[tauri.conf.json](../../release/deploy/desktop/src-tauri/tauri.conf.json)、[Rust / Tauri 构建文件](../../release/deploy/desktop/src-tauri/) 声明依赖、应用标识、安装形式和更新公钥。 |
 | Windows 交付 | [build-windows.cjs](../../release/deploy/desktop/scripts/build-windows.cjs) 生成本地主题和更新地址配置并调用构建，[prepare-tauri-release.cjs](../../release/deploy/desktop/scripts/prepare-tauri-release.cjs) 验签并整理安装包、浏览器入口和更新目录。 |
 | NAS 源码部署 | [docker-compose.yml](../../release/deploy/nas/from-source/docker-compose.yml)、[Dockerfile](../../release/deploy/nas/from-source/Dockerfile)、[Dockerfile.dockerignore](../../release/deploy/nas/from-source/Dockerfile.dockerignore) 定义构建上下文、运行镜像、端口和数据挂载。 |
-| NAS 离线部署 | [离线 Compose](../../release/deploy/nas/offline/docker-compose.yml)、[nginx.conf](../../release/deploy/nas/offline/nginx.conf)、[nginx-update.conf](../../release/deploy/nas/nginx-update.conf) 展示业务代理和更新文件的组织方式。模板通过 `COURSE_ASSISTANT_IMAGE` 和 `COURSE_ASSISTANT_NGINX_IMAGE` 读取实际导入的镜像标签。 |
+| NAS 离线部署 | [2.0.1 发布配置](../../release/2.0.1/docker-compose.yml) 将 12345 直接映射到 Node 服务。分片空闲检测由应用执行，无需另配代理。 |
 | 版本与校验 | [check-runtime.cjs](../../release/deploy/check-runtime.cjs) 加载 SQLite 原生依赖，[build-info.cjs](../../release/deploy/build-info.cjs) 计算版本和源码指纹，[release-manifest.cjs](../../release/deploy/release-manifest.cjs) 生成并校验交付清单。 |
 | 应用运行 | [server.js](../../source/_app/server/src/server.js)、[config.js](../../source/_app/server/src/config.js) 提供 Web、API 和 `/api/health`。[db.js](../../source/_app/server/src/database/db.js)、[migrations.js](../../source/_app/server/src/database/migrations.js)、[maintenance.js](../../source/_app/server/src/runtime/maintenance.js) 管理数据库、启动恢复和周期维护。 |
 
-Windows 内置更新经桥接执行 `check_for_updates`，返回版本和说明。用户确认后由 `install_update` 检查未完成下载并校验安装包签名。客户端更新源使用独立 HTTPS 地址，NAS 业务地址可按连接需要设置。
+Windows 内置更新经桥接执行 `check_for_updates`，返回版本和说明。用户确认后由 `install_update` 检查未完成下载并校验安装包签名。可选的签名更新使用独立 HTTPS 地址。手动分发版不配置在线更新。NAS 业务地址仅支持 HTTP。
 
 ## 5. 操作指南
 
@@ -77,7 +80,7 @@ Windows 内置更新经桥接执行 `check_for_updates`，返回版本和说明�
 | --- | --- |
 | 从源码启动 NAS 或用离线包升级 | [NAS 部署](../../release/deploy/README.md#nas-部署) |
 | 构建 Windows 与浏览器入口、准备签名更新 | [Windows 与浏览器入口](../../release/deploy/README.md#windows-与浏览器入口) |
-| 首次使用、改址或检查客户端更新 | [客户端使用](../../release/deploy/README.md#客户端使用) |
+| 首次使用、改址或查看客户端版本 | [客户端使用](../../release/deploy/README.md#客户端使用) |
 | 备份、恢复、迁移与运行检查 | [运行维护与备份](../../release/deploy/README.md#运行维护与备份) |
 | 生成清单和执行验收 | [发布与验收](../../release/deploy/README.md#发布与验收) |
 
@@ -91,3 +94,22 @@ Windows 内置更新经桥接执行 `check_for_updates`，返回版本和说明�
 | Web 与业务回归 | [浏览器测试说明](../../source/_app/test/browser/README.md)、[001 账号与身份](001-Identity.md)、[009 课程资料](009-materials.md)、[011 帮助菜单](011-help.md) | 登录与凭据、下载统计、帮助页面。仅发布 NAS 时，可用同一 Windows 安装包和浏览器入口核对业务页面更新。 |
 
 [返回文档目录](../README.md) · [部署操作手册](../../release/deploy/README.md)
+
+## 分片并发验收
+
+在 `source` 目录下使用 PowerShell 运行以下命令。脚本创建临时数据库和上传目录，结束后自动清理。测试会真实写盘，请按剩余空间调整人数和文件大小。
+
+```powershell
+$env:LOAD_CHUNKED='1'
+$env:LOAD_STUDENTS='40'
+$env:LOAD_FILE_MB='16'
+node _app/server/scripts/verify-concurrent-upload.mjs
+```
+
+每人重放一个已确认分片，核对偏移、最终文件大小、提交数、回执数及临时文件残留。单文件 500 MiB 和 1 GiB 验收分别将人数改为 1，大小设为 500 和 1024。本机结果只能说明当前环境下的表现。
+
+## 分片上传排查
+
+新版应用默认连续 60 秒未收到分片数据才终止接收。可通过容器环境变量 `UPLOAD_CHUNK_IDLE_MS` 调整，单位为毫秒，默认 60000。保持全局 `UPLOAD_REQUEST_TIMEOUT_MS=7200000`，不要用全局请求时限控制单片停滞。现有镜像须先更新应用代码才有此功能。
+
+在挂载的数据目录下查看 `logs/upload-YYYY-MM-DD.jsonl`。日期按 UTC 划分，每日首次写入时清理超过 30 个日历日的上传日志。按 actor、session、fileId 和 requestId 关联同次操作，先看写锁冲突、接收超时或连接中断，再查会话是否被替换、取消或完成。中断时客户端可能只看到连接关闭。日志不记录答案、文件内容或令牌。

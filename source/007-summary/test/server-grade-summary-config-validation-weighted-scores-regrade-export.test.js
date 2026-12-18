@@ -9,7 +9,7 @@ import {
   test,
 } from '../../_shared/test/_support/api.js'
 
-test('grade summary: config validation, weighted scores, regrade and export in roster order', async () => {
+test('[core-08] grade summary: config validation, weighted scores, regrade and export in roster order', async () => {
   const teacherLogin = await loginForTest(request, app, 'teacher')
   const teacherToken = teacherLogin.body.token
   const auth = (t) => ({ Authorization: `Bearer ${t}` })
@@ -42,15 +42,15 @@ test('grade summary: config validation, weighted scores, regrade and export in r
       .send({
         assignment_summary: '作业任务说明',
         title,
-        type: 'online',
+        type: 'document',
         total_score: 100,
         allow_resubmit_count: 1,
         status: 'published',
         ...extra,
       })
-  const a1 = await mkAssignment('作业一')
+  const a1 = await mkAssignment('作业一', { total_score: 50 })
   const a2 = await mkAssignment('作业二')
-  const a3 = await mkAssignment('期末测验')
+  const a3 = await mkAssignment('期末测验', { total_score: 200 })
   const draftAssignment = await mkAssignment('草稿作业', { status: 'draft' })
 
   // 配置校验：单项占比不能超过 100。
@@ -119,7 +119,7 @@ test('grade summary: config validation, weighted scores, regrade and export in r
     .send({ counts_toward_grade: false })
     .expect(409)
 
-  // 提交与批改：甲一 a1=80 已评分、a2 只交未评；乙二 a1=60；甲一期末 a3=70。
+  // 提交与批改：甲一 a1=40/50 已评分、a2 只交未评；乙二 a1=30/50；甲一期末 a3=180/200。
   const s1Login = await loginForTest(request, app, '20260101')
   const s2Login = await loginForTest(request, app, '20260102')
   const s1Token = s1Login.body.token,
@@ -129,7 +129,8 @@ test('grade summary: config validation, weighted scores, regrade and export in r
     request(app)
       .post(`/api/assignments/${assignmentId}/submit`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ content })
+      .field('content', content)
+      .attach('file', Buffer.from(content), 'source.txt')
   await submitAs(s1Token, a1.body.id, '甲一作业一')
   await submitAs(s1Token, a2.body.id, '甲一作业二')
   await submitAs(s2Token, a1.body.id, '乙二作业一')
@@ -149,9 +150,9 @@ test('grade summary: config validation, weighted scores, regrade and export in r
     assert.equal(grade.body.success, true)
     return record.id
   }
-  await gradeAs(a1.body.id, '20260101', 80)
-  await gradeAs(a1.body.id, '20260102', 60)
-  await gradeAs(a3.body.id, '20260101', 70)
+  await gradeAs(a1.body.id, '20260101', 40)
+  await gradeAs(a1.body.id, '20260102', 30)
+  const finalSubmissionId = await gradeAs(a3.body.id, '20260101', 180)
 
   // 学生无权访问汇总。
   const studentView = await request(app)
@@ -172,7 +173,9 @@ test('grade summary: config validation, weighted scores, regrade and export in r
   // 甲一的第二项平时作业待批改，平时暂算为 80。
   near(students[0].scores.daily_score, 80)
   assert.equal(students[0].scores.daily_provisional, true)
-  near(students[0].scores.final_score, 70)
+  near(students[0].cells[a1.body.id].score, 40)
+  near(students[0].cells[a3.body.id].score, 180)
+  near(students[0].scores.final_score, 90)
   assert.equal(students[0].scores.total_score, null)
   assert.equal(students[0].cells[a2.body.id].status, 'submitted')
 
@@ -191,25 +194,34 @@ test('grade summary: config validation, weighted scores, regrade and export in r
     students: students.map((student) => ({ ...student, cells: {} })),
   })
 
-  // 甲一的平时作业补齐成绩后，平时 85、期末 70，总成绩 76。
+  // 不同满分先折算百分制；补齐平时作业后，80/90 按 40/60 加权为 86。
+  await gradeAs(a2.body.id, '20260101', 80)
+  const weighted = await request(app)
+    .get(`/api/courses/${courseId}/summary`)
+    .set(auth(teacherToken))
+  near(weighted.body.students[0].scores.daily_score, 80)
+  near(weighted.body.students[0].scores.final_score, 90)
+  near(weighted.body.students[0].scores.total_score, 86)
+
+  // 甲一的第一项平时作业改为 45/50，平时 85、期末 90，总成绩 88。
   const cell = students[0].cells[a1.body.id]
   const regrade = await request(app)
     .post(`/api/assignments/${a1.body.id}/grade`)
     .set(auth(teacherToken))
     .send({
-      score: 90,
+      score: 45,
       id: Number(cell.api_base.split('/').at(-1)),
       kind: 'individual',
       expected_status: cell.status,
+      expected_grade_version: cell.grade_version,
       expected_submit_count: cell.submit_count,
     })
   assert.equal(regrade.status, 200)
   assert.equal(regrade.body.success, true)
-  await gradeAs(a2.body.id, '20260101', 80)
   const after = await request(app).get(`/api/courses/${courseId}/summary`).set(auth(teacherToken))
-  near(after.body.students[0].cells[a1.body.id].score, 90)
+  near(after.body.students[0].cells[a1.body.id].score, 45)
   near(after.body.students[0].scores.daily_score, 85)
-  near(after.body.students[0].scores.total_score, 76)
+  near(after.body.students[0].scores.total_score, 88)
 
   // 导出：行序不变、五列成绩表。
   const added = await request(app)
@@ -220,6 +232,7 @@ test('grade summary: config validation, weighted scores, regrade and export in r
 
   async function exportSheet(
     download = request(app).get(`/api/courses/${courseId}/summary/export`).set(auth(teacherToken)),
+    title = '成绩汇总',
   ) {
     const exported = await download.buffer(true).parse((res, callback) => {
       const chunks = []
@@ -233,12 +246,41 @@ test('grade summary: config validation, weighted scores, regrade and export in r
     await workbook.xlsx.load(exported.body)
     assert.deepEqual(
       workbook.worksheets.map(({ name }) => name),
-      ['成绩汇总'],
+      title === '成绩汇总' ? ['成绩汇总', '成绩明细'] : [title],
     )
-    return workbook.getWorksheet('成绩汇总')
+    return workbook.getWorksheet(title)
   }
 
   const sheet = await exportSheet()
+  const detailTicket = await request(app)
+    .post('/api/downloads/ticket')
+    .set(auth(teacherToken))
+    .send({ kind: 'course-summary', id: courseId, detail: true })
+    .expect(200)
+  const detail = await exportSheet(request(app).get(detailTicket.body.url), '成绩明细')
+  assert.deepEqual(
+    sheet.workbook.getWorksheet('成绩明细').getSheetValues(),
+    detail.getSheetValues(),
+  )
+  assert.deepEqual(detail.getRow(1).values.slice(1), [
+    '姓名',
+    '学号',
+    a2.body.title + '（20%）',
+    a1.body.title + '（20%）',
+    '平时成绩',
+    '期末成绩',
+    '最终成绩',
+  ])
+  assert.deepEqual(detail.getRow(2).values.slice(3), [80, 90, 85, 90, 88])
+  assert.match(detail.getCell('E3').note, /暂算/)
+  assert.equal(detail.getCell('F1').note, '期末作业：期末测验（占比 60%，折算为百分制）')
+  assert.equal(detail.getCell('F3').value, '—')
+  assert.equal(detail.getCell('C2').numFmt, '0.0')
+  assert.equal(sheet.getCell('C2').note, undefined)
+  assert.equal(sheet.getCell('C3').value, 60)
+  assert.match(sheet.getCell('C3').note, /暂算/)
+  assert.equal(sheet.getCell('C3').fill.fgColor.argb, 'FFFFF2CC')
+  assert.match(sheet.getCell('C3').numFmt, /暂算/)
   const ticketRequest = { kind: 'course-summary', id: courseId }
   await request(app)
     .post('/api/downloads/ticket')
@@ -259,9 +301,9 @@ test('grade summary: config validation, weighted scores, regrade and export in r
     '学号',
     '平时成绩',
     '期末成绩',
-    '总成绩',
+    '最终成绩',
   ])
-  assert.deepEqual(sheet.getRow(2).values.slice(1), ['甲一', '20260101', 85, 70, 76])
+  assert.deepEqual(sheet.getRow(2).values.slice(1), ['甲一', '20260101', 85, 90, 88])
   assert.deepEqual(sheet.getRow(3).values.slice(1), ['乙二', '20260102', 60, '—', '—'])
   for (const [row, columns] of [
     [2, [3, 4, 5]],
@@ -288,8 +330,36 @@ test('grade summary: config validation, weighted scores, regrade and export in r
   assert.equal(finalOnly.status, 200)
   const finalOnlySheet = await exportSheet()
   assert.equal(finalOnlySheet.getCell('C2').value, null)
-  assert.equal(finalOnlySheet.getCell('D2').value, 70)
-  assert.equal(finalOnlySheet.getCell('E2').value, 70)
+  assert.equal(finalOnlySheet.getCell('D2').value, 90)
+  assert.equal(finalOnlySheet.getCell('E2').value, 90)
+
+  const finalCell = after.body.students[0].cells[a3.body.id]
+  const returned = await request(app)
+    .post(`/api/assignments/${a3.body.id}/batch-return`)
+    .set(auth(teacherToken))
+    .send({
+      returned_reason: '补充期末材料',
+      items: [
+        {
+          kind: 'individual',
+          id: finalSubmissionId,
+          expected_status: finalCell.status,
+          expected_grade_version: finalCell.grade_version,
+          expected_submit_count: finalCell.submit_count,
+        },
+      ],
+    })
+    .expect(200)
+  assert.equal(returned.body.success_count, 1)
+  const corrected = await request(app)
+    .get(`/api/assignments/${a3.body.id}/my-submission`)
+    .set(auth(s1Token))
+    .expect(200)
+  assert.equal(corrected.body.status, 'returned')
+  assert.equal(corrected.body.returned_reason, '补充期末材料')
+  const pendingFinal = await exportSheet()
+  assert.equal(pendingFinal.getCell('D2').value, '—')
+  assert.equal(pendingFinal.getCell('E2').value, '—')
 
   await request(app).delete(`/api/courses/${courseId}`).set(auth(teacherToken))
 })

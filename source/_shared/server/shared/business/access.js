@@ -39,7 +39,7 @@ export function idValue(value, message = '无效的编号') {
 export function courseAccess(
   courseId,
   user,
-  { write = false, teacher = false, regularOnly = false } = {},
+  { write = false, teacher = false, regularOnly = false, groups = false } = {},
 ) {
   const course = db.prepare('SELECT * FROM courses WHERE id=?').get(idValue(courseId))
   if (!course) fail(404, '课程不存在')
@@ -52,6 +52,7 @@ export function courseAccess(
       .get(course.id, user.id)
   )
     fail(403, '无权访问该课程')
+  if (groups && !course.group_enabled) fail(409, '请先在「编辑课程」中启用分组作业')
   if (regularOnly && course.course_type === 'temporary') fail(403, '临时课程不开放此功能')
   if (write && course.status !== 'active')
     fail(

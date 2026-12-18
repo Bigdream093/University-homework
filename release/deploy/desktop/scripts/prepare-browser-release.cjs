@@ -1,16 +1,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { desktopRoot, defaultServer, browserName, themePath, brandIconPath } = require('./desktop-release-config.cjs')
+const { desktopRoot, browserName } = require('./desktop-release-config.cjs')
 
 function browserEntry() {
-  const template = fs.readFileSync(path.join(desktopRoot, 'local-browser/launcher.html'), 'utf8')
-  const server = new URL(defaultServer)
-  if (server.origin !== defaultServer || !['http:', 'https:'].includes(server.protocol))
-    throw new Error('浏览器入口默认地址无效')
-  return template
-    .replace('__THEME_CSS__', () => fs.readFileSync(themePath, 'utf8'))
-    .replaceAll('__BRAND_ICON__', () => encodeURIComponent(fs.readFileSync(brandIconPath, 'utf8')))
-    .replace('__DEFAULT_SERVER__', server.origin)
+  return fs.readFileSync(path.join(desktopRoot, 'local-browser/launcher.html'), 'utf8')
 }
 
 if (require.main === module) {

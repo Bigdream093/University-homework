@@ -34,7 +34,7 @@ test('文件作业拒绝纯文字，附合规文件时可提交', async () => {
 
 test('student upload over the assignment limit is rejected with no record and no residue', async () => {
   const { c } = await fixture()
-  const work = await assignment(c, { type: 'document', max_file_mb: 100 })
+  const work = await assignment(c, { type: 'document', max_file_mb: 80 })
   const assignmentId = work.id
 
   const studentToken = await login('alice')
@@ -54,12 +54,12 @@ test('student upload over the assignment limit is rejected with no record and no
   const over = await request(app)
     .post(`/api/assignments/${assignmentId}/submit`)
     .set('Authorization', `Bearer ${studentToken}`)
-    .attach('file', Buffer.alloc(100 * 1024 * 1024 + 4096, 1), {
+    .attach('file', Buffer.alloc(80 * 1024 * 1024 + 4096, 1), {
       filename: '超大.zip',
       contentType: 'application/zip',
     })
   assert.equal(over.status, 413)
-  assert.match(over.body.message, /100M/)
+  assert.match(over.body.message, /80M/)
   assert.equal(
     db.prepare('SELECT count(*) n FROM submissions WHERE assignment_id=?').get(assignmentId).n,
     0,

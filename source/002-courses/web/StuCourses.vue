@@ -35,14 +35,27 @@ useRefresh(loadCourses)
           <span v-if="course.unread_notice_count" class="badge student-course-notice">
             {{ course.unread_notice_count }} 条未读通知
           </span>
-          <span v-else class="badge student-course-no-notice">无通知</span>
+          <span v-else class="badge student-course-no-notice">无未读通知</span>
         </div>
         <div class="course-card-info">
           <h3 :id="`student-course-name-${course.id}`">{{ course.name }}</h3>
-          <span v-if="course.semester" class="course-semester">{{ course.semester }}</span>
+          <span class="course-semester">{{
+            [course.semester || '未标注学期', course.code].filter(Boolean).join(' · ')
+          }}</span>
         </div>
         <div class="meta-row student-course-meta">
-          <span>{{ course.assignment_count }} 项进行中作业</span>
+          <div>
+            <span v-if="course.returned_count">退回重交 {{ course.returned_count }} 份</span>
+            <span v-if="course.returned_count && course.pending_count" aria-hidden="true"> · </span>
+            <span v-if="course.pending_count">待提交 {{ course.pending_count }} 份</span>
+            <span v-if="!course.pending_count && !course.returned_count">当前没有待交作业</span>
+            <div v-if="course.pending_group_action_count" class="hint">
+              组队待处理 {{ course.pending_group_action_count }} 条
+            </div>
+            <div v-if="course.next_deadline" class="hint">
+              最近截止 {{ course.next_deadline.slice(0, 16) }}
+            </div>
+          </div>
           <strong>进入课程 →</strong>
         </div>
       </router-link>

@@ -1,9 +1,15 @@
 import { db } from '../../_app/server/src/database/db.js'
-import { placeholders } from '../../_app/server/src/database/sql.js'
 import { courseAccess } from '../../_shared/server/shared/business/access.js'
 import { nowText } from '../../_shared/server/shared/base/time.js'
-import { canSubmitAssignment } from '../../_shared/server/shared/business/submissions/submitPermissions.js'
+import { listStudentAssignmentCards } from '../../_shared/server/shared/business/studentAssignmentCards.js'
 import { isRegularStudentSql } from '../../_shared/server/shared/business/memberRules.js'
+
+export const scoreLockedSql = `(
+  EXISTS(SELECT 1 FROM submissions s WHERE s.assignment_id=assignments.id AND s.score IS NOT NULL)
+  OR EXISTS(SELECT 1 FROM assignment_groups g JOIN group_submissions s ON s.assignment_group_id=g.id
+    WHERE g.assignment_id=assignments.id AND s.score IS NOT NULL)
+  OR EXISTS(SELECT 1 FROM absence_grade_marks m WHERE m.assignment_id=assignments.id)
+)`
 
 function withTeacherStats(rows, courseId) {
   const roster = db
@@ -45,6 +51,7 @@ function withTeacherStats(rows, courseId) {
       assignment.work_mode === 'group' ? Number(stats.expected || 0) : Number(roster.counted || 0)
     return {
       ...assignment,
+      has_submissions: Number(stats.submitted || 0) > 0,
       expected_count: expected,
       unsubmitted_expected_count: unsubmittedExpected,
       unsubmitted_count: Math.max(0, unsubmittedExpected - Number(stats.submitted || 0)),
@@ -55,89 +62,12 @@ function withTeacherStats(rows, courseId) {
 }
 export function listCourseAssignments(courseId, user) {
   const course = courseAccess(courseId, user)
-  let rows = db
+  if (user.role === 'student') return listStudentAssignmentCards(user.id, course.id)
+  const rows = db
     .prepare(
-      'SELECT * FROM assignments WHERE course_id=?' +
-        (user.role === 'student' ? " AND status IN ('published','closed')" : '') +
-        ' ORDER BY sort_order,id',
+      `SELECT *, ${scoreLockedSql} AS score_locked FROM assignments WHERE course_id=? ORDER BY sort_order,id`,
     )
     .all(course.id)
-  if (user.role === 'teacher') rows = withTeacherStats(rows, course.id)
-  if (user.role === 'student' && rows.length) {
-    const assignmentIds = rows.map((assignment) => assignment.id)
-    const groups = new Map(
-      db
-        .prepare(
-          `SELECT g.assignment_id,g.id,g.submitter_id FROM assignment_groups g
-          JOIN assignment_group_members m ON m.assignment_group_id=g.id
-          WHERE g.assignment_id IN (${placeholders(assignmentIds)}) AND m.student_id=?`,
-        )
-        .all(...assignmentIds, user.id)
-        .map((group) => [group.assignment_id, group]),
-    )
-    const individualSubmissions = new Map(
-      db
-        .prepare(
-          `SELECT assignment_id,status,submitted_at,returned_reason FROM submissions
-          WHERE student_id=? AND assignment_id IN (${placeholders(assignmentIds)})`,
-        )
-        .all(user.id, ...assignmentIds)
-        .map((submission) => [submission.assignment_id, submission]),
-    )
-    const groupIds = [...groups.values()].map((group) => group.id)
-    const groupSubmissions = new Map(
-      groupIds.length
-        ? db
-            .prepare(
-              `SELECT assignment_group_id,status,submitted_at,returned_reason FROM group_submissions
-              WHERE assignment_group_id IN (${placeholders(groupIds)})`,
-            )
-            .all(...groupIds)
-            .map((submission) => [submission.assignment_group_id, submission])
-        : [],
-    )
-    const extensionParams = [user.id, ...groupIds]
-    const extensionRows = db
-      .prepare(
-        `SELECT assignment_id,student_id,assignment_group_id,approved_deadline FROM extension_requests
-        WHERE status='approved' AND assignment_id IN (${placeholders(assignmentIds)})
-        AND ((student_id=? AND assignment_group_id IS NULL)${groupIds.length ? ` OR assignment_group_id IN (${placeholders(groupIds)})` : ''})
-        ORDER BY approved_deadline DESC,id DESC`,
-      )
-      .all(...assignmentIds, ...extensionParams)
-    const extensions = new Map()
-    for (const extension of extensionRows) {
-      const subjectId = extension.assignment_group_id ?? extension.student_id
-      const key = `${extension.assignment_id}:${subjectId}`
-      if (!extensions.has(key)) extensions.set(key, extension.approved_deadline)
-    }
-    return rows.map((assignment) => {
-      const group = assignment.work_mode === 'group' ? groups.get(assignment.id) : null
-      const submission = group
-        ? groupSubmissions.get(group.id)
-        : individualSubmissions.get(assignment.id)
-      const notAssigned = assignment.work_mode === 'group' && !group
-      const canSubmit = canSubmitAssignment(assignment, course.status, group, user.id)
-      const baseDeadline = assignment.deadline || null
-      const subjectId = group?.id ?? user.id
-      const extensionDeadline = baseDeadline
-        ? extensions.get(`${assignment.id}:${subjectId}`)
-        : null
-      return {
-        ...assignment,
-        submission_status: submission?.status,
-        returned_reason: submission?.status === 'returned' ? submission.returned_reason : undefined,
-        submitted_at: submission?.submitted_at,
-        can_submit: canSubmit,
-        not_assigned: notAssigned,
-        effective_deadline: notAssigned
-          ? null
-          : extensionDeadline > baseDeadline
-            ? extensionDeadline
-            : baseDeadline,
-        server_now: nowText(),
-      }
-    })
-  }
-  return rows.map((assignment) => ({ ...assignment, server_now: nowText() }))
+  const at = nowText()
+  return withTeacherStats(rows, course.id).map((assignment) => ({ ...assignment, server_now: at }))
 }

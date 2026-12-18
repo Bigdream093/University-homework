@@ -33,7 +33,7 @@ test('生产同源部署可访问 API，空白名单不返回跨域许可', () =
     import { app } from './src/server.js'
     await request(app).get('/api/health').expect(200)
     const crossOrigin = await request(app).get('/api/health')
-      .set('Origin', 'https://other.example.org').expect(200)
+      .set('Origin', 'http://other.example.org').expect(200)
     assert.equal(crossOrigin.headers['access-control-allow-origin'], undefined)
     process.exit(0)
     `,
@@ -47,7 +47,7 @@ test('生产白名单只允许列出的精确来源和端口，并支持预检',
     import assert from 'node:assert/strict'
     import request from 'supertest'
     import { app } from './src/server.js'
-    const allowed = 'https://teacher.example.org:8443'
+    const allowed = 'http://teacher.example.org:8443'
     await request(app).options('/api/health')
       .set('Origin', allowed)
       .set('Access-Control-Request-Method', 'GET')
@@ -55,22 +55,23 @@ test('生产白名单只允许列出的精确来源和端口，并支持预检',
       .expect(204)
       .expect('Access-Control-Allow-Origin', allowed)
       .expect('Access-Control-Allow-Headers', 'Authorization')
-    for (const origin of ['https://teacher.example.org', 'https://other.example.org', 'null']) {
+    for (const origin of ['http://teacher.example.org', 'http://other.example.org', 'null']) {
       const response = await request(app).get('/api/health').set('Origin', origin).expect(200)
       assert.equal(response.headers['access-control-allow-origin'], undefined)
     }
     process.exit(0)
     `,
-    ' https://class.example.org, https://teacher.example.org:8443/ ',
+    ' http://class.example.org, http://teacher.example.org:8443/ ',
   )
 })
 
 test('生产拒绝通配符、缺少协议的域名和带路径的跨域配置', () => {
   for (const value of [
     '*',
-    'https://*.example.org',
+    'https://class.example.org',
+    'http://*.example.org',
     'class.example.org',
-    'https://class.example.org/api',
+    'http://class.example.org/api',
   ]) {
     assert.throws(() => runProduction("await import('./src/config.js')", value), /CORS_ORIGINS/)
   }

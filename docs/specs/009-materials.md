@@ -16,6 +16,8 @@
 
 ## 2. 界面设计
 
+教师和学生的资料列表使用统一的数据页宽度。标题和文件名根据可用空间伸缩，鼠标停在省略的文本上可查看完整内容。
+
 资料列表使用白色表面。上传主操作和拖放激活状态使用靛蓝，错误提示使用红色。
 
 ### 页面状态与显示规则
@@ -28,14 +30,26 @@
 | 无资料 | 学生端在加载成功且结果为空后显示「老师还没有上传学习资料」。 |
 | 新建或编辑资料 | 表单包含标题、可选说明和文件。新建必须选文件，编辑时可保留原文件。说明保存在记录中，当前列表无说明列。 |
 | 分片上传中 | 显示上传进度、已传大小和状态。传输阶段可暂停，界面按会话阶段提供「取消上传」。 |
-| 已暂停或结果待确认 | 保持表单及会话恢复线索。保留原表单和文件后再次点「保存」，页面尝试接续分片或查询最终状态。处于服务端保存阶段时无法取消。 |
+| 已暂停或结果待确认 | 保持表单及会话恢复线索。点「继续上传」接续分片，结果待确认时点「查询结果」。处于服务端保存阶段时无法取消。 |
 | 课程已归档 | 教师端的上传、编辑、排序和删除控件禁用。师生可刷新和下载。Windows 版可查看本机下载记录，教师还可查看学生下载统计。 |
 
 ### 1. 教师管理与上传
 
-在课程详情打开「学习资料」，点击「上传资料」。对话框显示标题、可选说明、文件选择区和单文件上限。点击选择或拖拽添加附件，确认后点击右下角的「保存」。点击现有行中的「编辑」可修改文字或替换附件。
+在课程详情打开「学习资料」，点击「上传资料」。对话框显示标题、可选说明、文件选择区和单文件上限。点击选择或拖入附件。选中后，绿色卡片显示文件名、大小和「更换文件」「移除文件」。点击右下角的「保存」才开始上传。点击现有行中的「编辑」可修改文字或替换附件。
 
 ![上传资料对话框显示标题、可选说明、拖拽选文件区域、单文件上限与关闭和保存按钮](../assets/screenshots/009-material-upload.png)
+
+![教师选好附件后可更换或移除，点击保存开始上传](../assets/screenshots/009-material-selected.png)
+
+编辑时由 CourseMaterials.vue 向 FileDropZone.vue 传入原资料，显示当前文件名和大小。只编辑文字时保留原附件。选择「替换文件」后，卡片同时显示新文件和被替换的文件名。点击「取消替换」清空本地新选择，保留原文件和已编辑的文字。新文件保存成功后才替换原附件。
+
+![编辑资料时查看当前文件](../assets/screenshots/009-material-existing.png)
+
+![保存前核对替换文件或取消替换](../assets/screenshots/009-material-replace.png)
+
+网络中断后先等待自动恢复。自动重试耗尽后，可选择「继续上传」保留进度，或确认「重新上传」，保留当前文件、标题和说明，从头上传。
+
+![教师上传资料中断时的恢复操作](../assets/screenshots/009-material-recovery.png)
 
 「移到顶部」直接把当前资料移到第一行。「上移」「下移」分别与相邻行交换。第一行禁用「移到顶部」和「上移」，最后一行禁用「下移」。通过「查看下载记录」可核对每名学生的累计次数、首次和最近下载时间。
 
@@ -47,7 +61,7 @@
 
 ![学生资料列表按教师保存的顺序显示附件](../assets/screenshots/009-student-materials.png)
 
-Windows 师生点击「查看已下载」可查看当前账号的本机下载记录，并定位仍在原位置的文件。找不到原文件时保留记录，显示「文件已移动或删除」。保存位置不可访问时显示「暂时无法访问保存位置」。旧 Windows 客户端显示「打开下载文件夹」。浏览器版通过浏览器的「下载」菜单查看已下载文件。教师行内的「查看下载记录」用于查看学生下载统计。
+Windows 师生点击「查看已下载」可查看当前账号的本机下载记录，并定位仍在原位置的文件。Windows 优先在资源管理器中选中该文件，无法选中时尝试打开该文件所在的文件夹。定位逻辑见 [download_location.rs](../../release/deploy/desktop/src-tauri/src/download_location.rs)。找不到原文件时保留记录，显示「文件已移动或删除」。保存位置不可访问时显示「暂时无法访问保存位置」。旧 Windows 客户端显示「打开下载文件夹」。浏览器版通过浏览器的「下载」菜单查看已下载文件。教师行内的「查看下载记录」用于查看学生下载统计。
 
 ## 3. 前端
 
@@ -118,7 +132,7 @@ flowchart TD
 ### 1. 上传、编辑与恢复进度
 
 1. 教师填写标题与说明，选择附件并保存。有附件时前端提交 `kind: material`，新建指定课程，替换指定资料。只修改文字时走 `PUT /api/materials/:id`，保留原文件。
-2. 暂停后使用原操作对象、标题、说明和匹配的文件，再按「保存」。上传工具会读取服务端确认的 `uploaded_bytes` 并继续。重新选择不同的文件或改变表单内容可能创建新会话。
+2. 暂停后使用原操作对象、标题、说明和匹配的文件，再按「继续上传」。上传工具会读取服务端确认的 `uploaded_bytes` 并继续。重新选择不同的文件或改变表单内容可能创建新会话。
 3. 「取消上传」会删除可取消的会话并清理临时文件。文件传完而服务器仍在保存时，页面应依据会话状态等待或查询。资料保存成功后再刷新列表。
 4. 普通上传、分片上传和页面文件大小预检共用服务器配置 `MATERIAL_UPLOAD_MAX_MB`，默认 10240 MiB。替换附件后，资料沿用原编号和顺序，旧附件等待清理。
 
@@ -148,7 +162,7 @@ node --test "009-materials/test/*.test.js"
 | --- | --- | --- |
 | Server | [资料分片会话](../../source/009-materials/test/server-material-upload-sessions.test.js) | 分片完成、重复完成、取消清理，以及创建和替换中保存回调失败回滚。 |
 | Server | [资料独立上限](../../source/009-materials/test/server-course-material-size-limit-uses-its-independent-configuration.test.js)、[安装包附件](../../source/009-materials/test/server-course-materials-accept-exe-msi-dmg-pkg-installers.test.js) | 超限映射为 `413`，课程资料支持常见安装包附件。 |
-| Server | [在课权限](../../source/009-materials/test/server-materials-non-enrolled-student-cannot-list-or-download.test.js)、[师生资料流程](../../source/009-materials/test/server-materials-teacher-uploads-student-lists-downloads-delete.test.js) | 未选课学生不能列出或下载资料，覆盖教师上传、学生查看和下载、删除与文件清理。 |
+| Server | [师生资料流程](../../source/009-materials/test/server-materials-teacher-uploads-student-lists-downloads-delete.test.js) | 未选课学生不能列出或下载资料，覆盖教师上传、学生查看和下载、删除与文件清理。 |
 | Web | [分片摘要回退](../../source/009-materials/test/web-chunk-hash-fallback.test.js) | 两种情况下都能使用兼容实现生成标准 SHA-256。 |
 | Web | [保存失败重试](../../source/009-materials/test/web-final-save-failure-rebuilds-session.test.js)、[完成响应丢失](../../source/009-materials/test/web-lost-chunk-complete-queries-session.test.js)、[保存中查询](../../source/009-materials/test/web-uploaded-yet-saving-queries-only.test.js) | 失败会话可重建，已完成只查结果，服务端仍在保存时避免重复完成或取消。 |
 | Web | [暂停再取消](../../source/009-materials/test/web-pause-then-cancel-runs-once.test.js)、[普通请求委托](../../source/009-materials/test/web-plain-upload-delegation-has-no-pause.test.js) | 暂停后取消仅执行一次并清理缓存，普通请求走委托路径。 |
@@ -164,7 +178,9 @@ node --test "009-materials/test/*.test.js"
 | [失败重试和替换](../../source/_shared/test/server-teacher-material-retries-preserve-one-row-replacement-counts.test.js) | 上传重试只保存一条资料，替换维持编号及下载记录。 |
 | [桌面下载桥接](../../release/deploy/test/tauri-bridge-routes-download-actions-cleans-up-progress.test.js) | 桌面下载操作分发、进度订阅和清理。 |
 
-教师和学生操作见 [教师资料帮助](../help/teacher-material.md) 与 [学生资料帮助](../help/student-material.md)。
+学生首次进入资料栏目才加载。课程内切换栏目保留已加载结果，回到资料栏目时按刷新间隔更新；手动点击「刷新资料」可立即重新获取列表。学生在 640px 及以下视口使用紧凑资料卡，在同一行区域查看标题、文件名及大小并下载，复用桌面表格的下载处理和行级防重复状态；老师和宽屏学生继续使用原表格。
+
+学生操作见 [学生资料帮助](../help/student-material.md)。
 
 ---
 

@@ -62,10 +62,14 @@ async function login(name) {
 }
 
 async function call(name, method, url, body, status = 200) {
-  const r = await request(app)
+  const req = request(app)
     [method]('/api' + url)
     .set('Authorization', 'Bearer ' + (await login(name)))
-    .send(body)
+
+  const r =
+    method === 'post' && url.endsWith('/submit') && body?.content
+      ? await req.field(body).attach('file', Buffer.from('source'), 'source.txt')
+      : await req.send(body)
   assert.equal(r.status, status, method + ' ' + url + ': ' + r.text)
   return r.body
 }
@@ -95,7 +99,13 @@ const diskPath = (key) => resolveUploadPath(key)
 let sequence = 0
 
 async function fixture() {
-  const c = await call('teacher', 'post', '/courses', { name: '统一测试' + ++sequence }, 201)
+  const c = await call(
+    'teacher',
+    'post',
+    '/courses',
+    { group_enabled: true, name: '统一测试' + ++sequence },
+    201,
+  )
   for (const n of ['alice', 'bob', 'cara'])
     await call(
       'teacher',
@@ -120,7 +130,7 @@ async function assignment(c, body = {}) {
     {
       assignment_summary: '作业任务说明',
       title: '测试作业',
-      type: 'online',
+      type: 'document',
       status: 'published',
       allow_resubmit_count: -1,
       deadline: '2099-01-01 00:00:00',
@@ -135,7 +145,8 @@ async function submit(name, a, key, content = '答案', base = 0) {
     .post('/api/assignments/' + a.id + '/submit')
     .set('Authorization', 'Bearer ' + (await login(name)))
     .set('Idempotency-Key', key)
-    .send({ content, base_version: base })
+    .field({ content, base_version: base })
+    .attach('file', Buffer.from(content), 'answer.txt')
 }
 
 async function lockGroups(teacher, courseId, min = 1, max = 6) {

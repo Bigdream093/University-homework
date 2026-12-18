@@ -19,11 +19,10 @@ const emit = defineEmits(['update:modelValue', 'weight', 'distribute'])
     width="min(560px,94vw)"
   >
     <p class="hint" style="margin-top: 0">
-      每项填该作业占总成绩的百分比；为 0 表示该作业不计入成绩。各项之和必须等于上方「平时占比」，
-      例如平时占比 30%、三次作业各占 10%。有正权重的作业未定分时，总成绩待定。
+      各项占比之和应等于平时占比。设为 0% 的作业会从成绩表隐藏，仍可在这里调整。
     </p>
     <el-table :data="weightRows" size="small" max-height="420">
-      <el-table-column prop="title" label="作业" min-width="200" />
+      <el-table-column prop="title" label="作业" min-width="132" show-overflow-tooltip />
       <el-table-column prop="total_score" label="满分" width="80" align="center" />
       <el-table-column label="占总成绩 %" width="160" align="center">
         <template #default="{ row }">
@@ -54,7 +53,7 @@ const emit = defineEmits(['update:modelValue', 'weight', 'distribute'])
     </p>
     <template #footer>
       <el-button :disabled="readonly" @click="emit('distribute')">平均分配</el-button>
-      <el-button type="primary" @click="emit('update:modelValue', false)">完成</el-button>
+      <el-button type="primary" @click="emit('update:modelValue', false)">返回核对</el-button>
     </template>
   </el-dialog>
 </template>

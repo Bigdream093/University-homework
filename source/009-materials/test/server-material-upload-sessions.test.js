@@ -68,14 +68,10 @@ test('课程归档与收片并发：停止提交，正在写入的文件等请�
     }),
     { status: 409 },
   )
-  try {
-    await call(f.teacher, 'post', `/courses/${f.course.id}/archive`)
-    processCleanupBatch()
-    assert.equal(fs.existsSync(physical), true)
-  } finally {
-    stream.end('abc')
-    await writing
-  }
+  await call(f.teacher, 'post', `/courses/${f.course.id}/archive`)
+  await writing
+  assert.equal(stream.destroyed, true)
+  assert.equal(fs.existsSync(physical), true)
   const view = await call(f.teacher, 'get', `/upload-sessions/${session.id}`)
   assert.equal(view.state, 'cancelled')
   assert.equal(view.files[0].uploaded_bytes, 0)

@@ -26,6 +26,7 @@ test('temporary courses import existing participants and reuse assignment, gradi
       code: 'PLAN301',
       semester: '2026 秋季',
       course_type: 'temporary',
+      group_enabled: true,
       activity_start_at: '2026-11-27 08:00:00',
       activity_end_at: '2026-11-27 18:00:00',
     },
@@ -110,12 +111,12 @@ test('temporary courses import existing participants and reuse assignment, gradi
     (await call('alice', 'get', base + '/assignments')).map(({ id }) => id),
     [individual.id],
   )
+  await lockGroups('teacher', course.id, 2, 2)
   const grouped = await assignment(course, {
     title: '小组作业',
     work_mode: 'group',
     status: 'draft',
   })
-  await lockGroups('teacher', course.id, 2, 2)
   await call('teacher', 'post', `/assignments/${grouped.id}/groups/snapshot`, {
     group_ids: [group.id],
   })

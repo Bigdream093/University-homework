@@ -21,7 +21,7 @@ test('成绩汇总：刷新数据不会覆盖未保存的占比草稿', async ()
   const view = await summary()
   await click(button(view, '占比设置'))
   await input(nodes(view.root, 'el-input-number')[0], 35)
-  await click(button(view, '完成'))
+  await click(button(view, '返回核对'))
   await openSummaryWorkspace(view)
   await click(button(view, '修改评分'))
   await input(
@@ -82,5 +82,39 @@ test('成绩汇总：切换课程清空旧数据和草稿，空课程不触发�
   } finally {
     scope.stop()
     api.defaults.adapter = originalAdapter
+  }
+})
+
+test('成绩表只显示有效权重，零占比平时作业仍可配置，期末按课程比例显示', async () => {
+  const props = reactive({ courseId: null })
+  const scope = effectScope()
+  try {
+    const state = scope.run(() => useCourseSummary(props, {}))
+    const { assignments, config } = summaryData()
+    state.assignments.value = [
+      ...assignments,
+      { ...assignments[0], id: 3, grade_weight: 0, status: 'closed' },
+      { ...assignments[0], id: 4, counts_toward_grade: 0 },
+      { ...assignments[0], id: 5, status: 'draft' },
+    ]
+    state.syncSaved(config)
+    const ids = () => state.visibleAssignments.value.map((a) => a.id)
+    assert.deepEqual(ids(), [1])
+    assert.equal(state.finalColumnAssignment.value.id, 2)
+    assert.deepEqual(
+      state.weightRows.value.map((a) => a.id),
+      [1, 3],
+    )
+    state.draft.weights[1] = 0
+    state.draft.weights[3] = 40
+    assert.deepEqual(ids(), [3])
+    state.draft.daily_ratio = 0
+    assert.deepEqual(ids(), [])
+    assert.equal(state.finalColumnAssignment.value.id, 2)
+    state.onlyCourseGrades.value = true
+    assert.deepEqual(ids(), [])
+    assert.equal(state.finalColumnAssignment.value, null)
+  } finally {
+    scope.stop()
   }
 })

@@ -43,9 +43,7 @@ router.post('/login', async (req, res) => {
       addressRetryAfter: 0,
     })
   let passwordMatches = false
-  const isProductionTeacherDefault =
-    process.env.NODE_ENV === 'production' && user?.role === 'teacher' && req.body.password === '123456'
-  if (user?.status === 'active' && !isProductionTeacherDefault) {
+  if (user?.status === 'active') {
     if (pendingComparisons.has(identityKey))
       return sendRateLimitedResponse(res, 1, { accountRetryAfter: 1, addressRetryAfter: 0 })
     pendingComparisons.add(identityKey)
@@ -99,13 +97,8 @@ router.put('/password', auth, async (req, res) => {
   const { oldPassword, newPassword: password } = req.body
   if (typeof oldPassword !== 'string' || !(await bcrypt.compare(oldPassword, user.password_hash)))
     return res.status(400).json({ message: '原密码不正确' })
-  if (
-    typeof password !== 'string' ||
-    password.length < (process.env.NODE_ENV === 'production' ? 8 : 6)
-  )
-    return res
-      .status(400)
-      .json({ message: process.env.NODE_ENV === 'production' ? '新密码至少8位' : '新密码至少6位' })
+  if (typeof password !== 'string' || password.length < 6)
+    return res.status(400).json({ message: '新密码至少6位' })
   if (bcrypt.truncates(password)) return res.status(400).json({ message: '新密码最多72字节' })
   if (await bcrypt.compare(password, user.password_hash))
     return res.status(400).json({ message: '新密码不能与原密码相同' })

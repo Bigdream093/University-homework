@@ -1,6 +1,6 @@
 import { app, assert, bcrypt, db, loginForTest, request, test } from './_support/api.js'
 
-test('complete workflow: course, assignment, submit, grade and privacy boundary', async () => {
+test('[core-06] complete workflow: course, assignment, submit, grade and privacy boundary', async () => {
   const teacherLogin = await loginForTest(request, app, 'teacher')
   const studentLogin = await loginForTest(request, app, '20260001')
   const teacherToken = teacherLogin.body.token,
@@ -37,7 +37,7 @@ test('complete workflow: course, assignment, submit, grade and privacy boundary'
     .send({
       assignment_summary: '作业任务说明',
       title: '在线测试作业',
-      type: 'online',
+      type: 'document',
       total_score: 100,
       allow_resubmit_count: 1,
       status: 'published',
@@ -54,8 +54,19 @@ test('complete workflow: course, assignment, submit, grade and privacy boundary'
   const submit = await request(app)
     .post(`/api/assignments/${assignment.body.id}/submit`)
     .set('Authorization', `Bearer ${studentToken}`)
-    .send({ content: '这是学生的在线作答。' })
+    .field('content', '这是学生的在线作答。')
+    .attach('file', Buffer.from('source'), 'source.txt')
   assert.equal(submit.status, 201)
+  assert.ok(submit.body.receipt_no)
+  assert.equal(submit.body.submit_count, 1)
+  const ownReceipt = await request(app)
+    .get(`/api${submit.body.api_base}/receipts`)
+    .set('Authorization', `Bearer ${studentToken}`)
+    .expect(200)
+  assert.deepEqual(
+    ownReceipt.body.map((receipt) => receipt.receipt_no),
+    [submit.body.receipt_no],
+  )
 
   const list = await request(app)
     .get(`/api/assignments/${assignment.body.id}/submissions`)
@@ -115,6 +126,7 @@ test('complete workflow: course, assignment, submit, grade and privacy boundary'
       id: record.id,
       kind: 'individual',
       expected_status: 'graded',
+      expected_grade_version: 1,
       expected_submit_count: record.submit_count,
     })
   assert.equal(grade.status, 200)
@@ -170,6 +182,7 @@ test('complete workflow: course, assignment, submit, grade and privacy boundary'
           id: record.id,
           kind: 'individual',
           expected_status: 'graded',
+          expected_grade_version: 2,
           expected_submit_count: record.submit_count,
         },
       ],
@@ -185,7 +198,7 @@ test('complete workflow: course, assignment, submit, grade and privacy boundary'
     .send({
       title: '仅批阅作业',
       assignment_summary: '作业任务说明',
-      type: 'online',
+      type: 'document',
       status: 'published',
       counts_toward_grade: false,
     })
@@ -195,7 +208,8 @@ test('complete workflow: course, assignment, submit, grade and privacy boundary'
   const reviewSubmission = await request(app)
     .post(reviewUrl + '/submit')
     .set(studentAuth)
-    .send({ content: '仅批阅作业的答复' })
+    .field('content', '仅批阅作业的答复')
+    .attach('file', Buffer.from('source'), 'source.txt')
   assert.equal(reviewSubmission.status, 201, reviewSubmission.text)
   const pending = () => request(app).get('/api/teacher/pending-reviews').set(teacherAuth)
   const isPending = (result) => result.body.rows.some((row) => row.assignment_id === review.body.id)

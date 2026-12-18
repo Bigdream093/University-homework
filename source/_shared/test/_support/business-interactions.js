@@ -36,7 +36,9 @@ const assignment = (extra) => ({
   course_id: 1,
   title: '设计作业',
   course_name: '设计课',
-  type: 'online',
+  type: 'document',
+  max_file_mb: 250,
+  required_answer: '回答问题',
   status: 'published',
   course_status: 'active',
   total_score: 100,
@@ -183,7 +185,7 @@ function summaryData() {
         username: 's1',
         status: 'active',
         cells: {
-          1: row({ status: 'graded', score: 80 }),
+          1: row({ status: 'graded', score: 80, grade_version: 3 }),
           2: row({ id: 11, api_base: '/submissions/11', status: 'graded', score: 90 }),
         },
       },
@@ -191,19 +193,34 @@ function summaryData() {
   }
 }
 
-async function summary({ readonly = false, reject = false, beforeSave, nativeDownloads } = {}) {
+async function summary({
+  confirm,
+  pending = false,
+  readonly = false,
+  reject = false,
+  beforeSave,
+  failRefresh = false,
+  nativeDownloads,
+} = {}) {
   const data = summaryData()
+  let saved = false
+  if (pending) data.students[0].scores = { total_score: null, daily_provisional: true }
   return mountView('source/007-summary/web/components/CourseSummary.vue', {
     props: { courseId: 1, courseName: '设计课', readonly },
     nativeDownloads,
+    confirm,
     handler: async (config, body) => {
-      if (config.url.endsWith('/summary')) return structuredClone(data)
+      if (config.url.endsWith('/summary')) {
+        if (saved && failRefresh) throw failure('刷新测试失败')
+        return structuredClone(data)
+      }
       if (/\/courses\/1\/students\/2\/submissions$/.test(config.url))
         return Object.values(data.students[0].cells).map((cell) => structuredClone(cell))
       if (config.url.endsWith('/grade-config')) {
         if (reject) throw failure('配置保存失败')
         if (beforeSave) await beforeSave(body)
         data.config = body
+        saved = true
         for (const weight of body.weights)
           data.assignments.find((a) => a.id === weight.assignment_id).grade_weight =
             weight.grade_weight
@@ -221,8 +238,10 @@ async function summary({ readonly = false, reject = false, beforeSave, nativeDow
 }
 
 async function openSummaryWorkspace(view) {
-  const action = nodes(view.root, 'el-button').find((node) => textOf(node).trim() === '查看评分')
-  assert.ok(action, '成绩单元应提供查看评分入口')
+  const action = nodes(view.root, 'el-button').find(
+    (node) => node.props.class === 'grade-entry' && /^\d+\.\d$/.test(textOf(node).trim()),
+  )
+  assert.ok(action, '成绩单元应直接点击分数')
   await click(action)
   await waitFor(() => nodes(view.root, 'el-dialog').length === 1, '批改工作区打开')
 }

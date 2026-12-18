@@ -2,25 +2,56 @@ import { parseChinaTime } from './parseChinaTime.js'
 
 const DEADLINE_WARNING_HOURS = 24
 
+export function pendingAssignment(a) {
+  return (
+    a.status === 'published' &&
+    !a.not_assigned &&
+    a.can_submit === true &&
+    (!a.submission_status || a.submission_status === 'returned')
+  )
+}
+export function assignmentPriority(a, deadlineState) {
+  if (!pendingAssignment(a)) return 5
+  if (a.submission_status === 'returned') return 1
+  if (deadlineState?.kind === 'late') return 0
+  if (deadlineState?.kind === 'warning') return 2
+  if (deadlineState?.remainingMs != null) return 3
+  return 4
+}
+
+export function compareAssignmentPriority(a, b, aState, bState) {
+  const difference = assignmentPriority(a, aState) - assignmentPriority(b, bState)
+  if (difference || !pendingAssignment(a) || !pendingAssignment(b)) return difference
+  const left = aState?.remainingMs ?? Infinity
+  const right = bState?.remainingMs ?? Infinity
+  return left === right ? 0 : left < right ? -1 : 1
+}
+
+export function studentAssignmentAction(a, deadlineKind) {
+  if (a.submission_status === 'graded') return '查看批改反馈'
+  if (a.not_assigned) return '查看作业要求'
+  if (a.can_submit === true && a.status === 'published') {
+    if (a.submission_status === 'returned') return '修改并重新提交'
+    if (a.submission_status === 'submitted') return '重新提交'
+    return deadlineKind === 'late' ? '立即补交' : '去提交'
+  }
+  if (a.group_readonly) return '查看小组提交'
+  return a.submission_status ? '查看提交记录' : '查看作业要求'
+}
+
 export function pickReminderAssignment(assignments, now = Date.now()) {
-  const currentSecond = Math.floor(now / 1000) * 1000
-  let upcoming = null,
-    upcomingTime = Infinity,
-    latest = null,
-    latestTime = -Infinity
-  for (const assignment of assignments) {
-    if (assignment.status !== 'published' || assignment.not_assigned) continue
-    const timestamp = parseChinaTime(assignment.effective_deadline)
-    if (timestamp === null) continue
-    if (timestamp >= currentSecond && timestamp < upcomingTime) {
-      upcoming = assignment
-      upcomingTime = timestamp
-    } else if (timestamp < currentSecond && timestamp > latestTime) {
-      latest = assignment
-      latestTime = timestamp
+  let selected = null
+  let selectedState = null
+  for (const a of assignments) {
+    if (!pendingAssignment(a)) continue
+    const state = getDeadlineState(a.effective_deadline, now)
+    if (state.remainingMs == null && a.submission_status !== 'returned') continue
+    if (!selected || compareAssignmentPriority(a, selected, state, selectedState) < 0) {
+      selected = a
+      selectedState = state
     }
   }
-  return upcoming || latest
+  return selected
 }
 
 export function getDeadlineState(deadline, now = Date.now()) {

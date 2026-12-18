@@ -40,7 +40,7 @@ const course = (
   await request(app)
     .post('/api/courses')
     .set('Authorization', 'Bearer ' + teacher)
-    .send({ name: '规则接口隔离课程' })
+    .send({ group_enabled: true, name: '规则接口隔离课程' })
 ).body
 
 await request(app)

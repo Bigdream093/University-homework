@@ -7,6 +7,10 @@ import { readFileSync } from 'node:fs'
 import * as Vue from 'vue'
 
 import api from '../../../../_shared/web/shared/base/api/apiRequest.js'
+import {
+  isDesktopWindow,
+  replaceWithIdentityPage,
+} from '../../../../_shared/web/shared/base/session/identityNavigation.js'
 
 import {
   readSession,
@@ -33,20 +37,32 @@ afterEach(() => {
 
 async function mountView(
   relativePath,
-  { response = [], userAgent = '', query = {}, failure, desktopBridge } = {},
+  {
+    response = [],
+    userAgent = '',
+    query = {},
+    failure,
+    desktopBridge,
+    protocol,
+    resetStorage,
+  } = {},
 ) {
   const requests = [],
-    navigations = []
+    navigations = [],
+    documentNavigations = []
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent } })
   Object.defineProperty(globalThis, 'location', {
     configurable: true,
     value: {
       pathname: '/login',
       assign: (target) => navigations.push(target),
+      replace: (target) => documentNavigations.push(target),
     },
   })
   const view = await mountComponent(relativePath.replace(/^(?:\.\.\/)+web\/src\//, ''), {
     desktopBridge,
+    protocol,
+    resetStorage,
     handler: async (config) => {
       requests.push(config)
       if (failure) {
@@ -58,7 +74,14 @@ async function mountView(
     },
     dependencies: {
       'vue-router': {
-        useRouter: () => ({ push: (target) => navigations.push(target) }),
+        useRouter: () => ({
+          push: (target) => navigations.push(target),
+          resolve: (target) => {
+            if (typeof target === 'string') return { href: target }
+            const query = new URLSearchParams(target.query).toString()
+            return { href: target.path + (query ? '?' + query : '') + (target.hash || '') }
+          },
+        }),
         useRoute: () => ({ query }),
       },
       'useUpload.js': {
@@ -68,7 +91,7 @@ async function mountView(
       'useRefresh.js': { useRefresh: (load) => Vue.onMounted(load) },
     },
   })
-  return { ...view, requests, navigations }
+  return { ...view, requests, navigations, documentNavigations }
 }
 
 async function submitLogin(view) {
@@ -99,17 +122,31 @@ const course = {
 function loadRouteGuard() {
   let guard
   const source = readFileSync(new URL('../../../web/src/page-routes.js', import.meta.url), 'utf8')
-    .replace(/^import .+$/gm, '')
+    .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"][ \t]*\r?$/gm, '')
     .replace('export default router', 'return router')
-  new Function('createRouter', 'createWebHistory', 'LoginView', 'readSession', source)(
+  new Function(
+    'createRouter',
+    'createWebHistory',
+    'LoginView',
+    'readSession',
+    'isDesktopWindow',
+    'replaceWithIdentityPage',
+    source,
+  )(
     () => ({
       beforeEach: (callback) => {
         guard = callback
+      },
+      resolve: (target) => {
+        const query = new URLSearchParams(target.query).toString()
+        return { href: target.path + (query ? '?' + query : '') + (target.hash || '') }
       },
     }),
     () => ({}),
     {},
     readSession,
+    isDesktopWindow,
+    replaceWithIdentityPage,
   )
   return guard
 }

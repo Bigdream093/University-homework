@@ -1,5 +1,5 @@
 <script setup>
-import { computed, markRaw, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, markRaw, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { messageOf } from '../shared/base/api/apiRequest.js'
@@ -7,7 +7,6 @@ import CourseStuManage from '../../../002-courses/web/members/CourseStuManage.vu
 import CourseAssignmentsPanel from '../../../004-assignments/web/CourseAssignmentsPanel.vue'
 import CourseAssignmentForm from '../../../004-assignments/web/CourseAssignmentForm.vue'
 import GroupFormation from '../../../003-groups/web/GroupFormation.vue'
-import GroupSnapshot from '../shared/business/groups/GroupSnapshot.vue'
 import CourseSummary from '../../../007-summary/web/components/CourseSummary.vue'
 import CourseNotices from '../../../008-notices/web/CourseNotices.vue'
 import CourseMaterials from '../../../009-materials/web/CourseMaterials.vue'
@@ -20,22 +19,13 @@ const course = ref({}),
   tab = ref('assignments')
 const assignmentEditor = ref(null)
 const rosterOpen = ref(false)
-const groupAssignment = ref(null)
-const groupSettings = ref(null)
-function openAssignmentForm(assignment) {
+function openAssignmentForm(assignment, action) {
   if (temporary.value && !assignment) tab.value = 'assignments'
-  assignmentEditor.value?.openForm(assignment)
+  assignmentEditor.value?.openForm(assignment, action)
 }
 function openStudents() {
   if (temporary.value && tab.value !== 'students') rosterOpen.value = true
   else tab.value = 'students'
-}
-async function openAssignmentSnapshot(assignment) {
-  if (!temporary.value || course.value.status === 'archived') return
-  if (String(assignment.course_id) !== String(route.params.id)) return
-  groupAssignment.value = assignment
-  await nextTick()
-  groupSettings.value?.openSnapshot()
 }
 const temporary = computed(() => course.value.course_type === 'temporary')
 const tabsRoot = ref(null),
@@ -48,10 +38,14 @@ const tabsRoot = ref(null),
     { label: '分组', name: 'groups', component: markRaw(GroupFormation) },
   ])
 const visibleTabs = computed(() =>
-  temporary.value
-    ? tabDefs.value.filter(({ name }) => ['assignments', 'summary', 'students'].includes(name))
-    : tabDefs.value,
+  tabDefs.value.filter(({ name }) => {
+    if (name === 'groups') return Boolean(course.value.group_enabled)
+    return !temporary.value || ['assignments', 'summary', 'students'].includes(name)
+  }),
 )
+watch(visibleTabs, (tabs) => {
+  if (!tabs.some(({ name }) => name === tab.value)) tab.value = 'assignments'
+})
 useDraggableTabs(tabsRoot, tabDefs, 'teacher-course', visibleTabs)
 const closestDueAssignment = computed(() => {
   const dueAssignments = assignments.value.filter(
@@ -107,13 +101,15 @@ watch(
   () => {
     tab.value = 'assignments'
     rosterOpen.value = false
-    groupAssignment.value = null
     loadCourseDetails()
   },
 )
 </script>
 <template>
-  <div class="teacher-course-manage">
+  <div
+    class="teacher-course-manage"
+    :class="{ 'data-page': ['summary', 'students', 'groups', 'materials'].includes(tab) }"
+  >
     <div class="page-head">
       <div>
         <el-button text @click="router.push('/teacher/courses')">← 返回课程</el-button>
@@ -159,11 +155,7 @@ watch(
       </button>
     </div>
     <div ref="tabsRoot">
-      <el-tabs
-        v-model="tab"
-        class="section-tabs"
-        :class="{ 'teacher-materials-active': tab === 'materials' }"
-      >
+      <el-tabs v-model="tab" class="section-tabs">
         <el-tab-pane
           v-for="def in visibleTabs"
           :key="def.name"
@@ -178,7 +170,6 @@ watch(
             :assignments="assignments"
             :course="course"
             @edit="openAssignmentForm"
-            @configure-groups="openAssignmentSnapshot"
             @changed="loadCourseDetails"
           />
           <template v-else-if="def.name === 'students'">
@@ -193,11 +184,7 @@ watch(
               @changed="loadCourseDetails"
             />
           </template>
-          <div
-            v-else-if="tab === def.name"
-            class="panel"
-            :class="{ 'teacher-materials-panel': def.name === 'materials' }"
-          >
+          <div v-else-if="tab === def.name" class="panel">
             <component
               :is="def.component"
               v-if="def.name === 'summary'"
@@ -227,30 +214,13 @@ watch(
           @changed="loadCourseDetails"
         />
       </el-dialog>
-      <GroupSnapshot
-        v-if="groupAssignment"
-        :key="groupAssignment.id"
-        ref="groupSettings"
-        :assignment="groupAssignment"
-        :readonly="course.status === 'archived'"
-        hide-trigger
-      >
-        <template #course-groups>
-          <GroupFormation
-            embedded
-            :course-id="route.params.id"
-            :readonly="course.status === 'archived'"
-          />
-        </template>
-      </GroupSnapshot>
     </template>
     <CourseAssignmentForm
-      :key="`assignment-${route.params.id}`"
+      :key="`assignment-${route.params.id}-${Boolean(course.group_enabled)}`"
       ref="assignmentEditor"
       :course-id="route.params.id"
-      :temporary="temporary"
+      :group-enabled="Boolean(course.group_enabled)"
       @changed="loadCourseDetails"
-      @configure-groups="openAssignmentSnapshot"
     />
   </div>
 </template>
@@ -282,25 +252,6 @@ watch(
 @media (max-width: 600px) {
   .course-stats {
     grid-template-columns: 1fr;
-  }
-}
-
-.teacher-course-manage .teacher-materials-panel {
-  position: relative;
-  left: 50%;
-  width: min(1800px, calc(100vw - 32px));
-  max-width: none;
-  transform: translateX(-50%);
-}
-
-.teacher-materials-active :deep(.el-tabs__content) {
-  overflow: visible;
-}
-
-@media (max-width: 800px) {
-  .teacher-course-manage .teacher-materials-panel {
-    width: calc(100vw - 24px);
-    padding: 12px;
   }
 }
 </style>

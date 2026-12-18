@@ -37,7 +37,10 @@ editorImageUploadRoutes.post(
       const metadata = await source.metadata()
       if (!['jpeg', 'png', 'webp'].includes(metadata.format))
         fail(400, '仅支持 JPG、PNG、WebP 图片')
-      buffer = await source.rotate().webp({ quality: 90 }).toBuffer()
+      buffer = await source
+        .rotate()
+        .webp(metadata.format === 'png' ? { lossless: true } : { quality: 90 })
+        .toBuffer()
     } catch (error) {
       if (error.status) throw error
       fail(400, '图片无效或像素过大，请换一张图片')

@@ -36,8 +36,9 @@ for (const [name, a, context, saved] of [
       }
       assert.equal(nodes(view.root, 'el-input').length, 0)
     } else {
-      assert.equal(button(view, '确认提交').props.disabled, true)
-      assert.equal(nodes(view.root, 'el-input')[0].props.disabled, true)
+      assert.ok(!nodes(view.root, 'el-button').some((node) => textOf(node) === '确认提交'))
+      assert.equal(nodes(view.root, 'el-input').length, 0)
+      assert.equal(nodes(view.root, 'FileDropZone').length, 0)
     }
     assert.equal(view.calls.length, 0)
   })
@@ -61,18 +62,62 @@ test('提交页：同一超时小组作业仅向有提交权限的学生显示�
   }
 })
 
+test('个人作业按提交记录显示结果，只有再次编辑时才提示迟交', async () => {
+  for (const status of ['submitted', 'graded']) {
+    const view = await student({
+      a: { work_mode: 'individual', server_now: '2026-10-16 12:01:00' },
+      context: { effective_deadline: '2020-01-01 12:00:00' },
+      saved: { status, submit_count: 1, is_late: 0 },
+    })
+    try {
+      const alerts = () =>
+        nodes(view.root, 'el-alert')
+          .map((n) => n.props.title)
+          .join(' ')
+      assert.doesNotMatch(alerts(), /指定成员|超过截止/)
+      assert.match(textOf(view.root), /准时/)
+      if (status === 'submitted') {
+        await click(button(view, '修改提交'))
+        assert.match(alerts(), /超过截止/)
+      }
+    } finally {
+      view.dispose()
+    }
+  }
+})
+test('个人作业重交次数用尽时解释原因', async () => {
+  const view = await student({
+    a: { allow_resubmit_count: 0 },
+    saved: { status: 'submitted', submit_count: 1, is_late: 1 },
+  })
+  try {
+    assert.match(textOf(view.root), /已达到允许的自行重交次数/)
+    assert.match(textOf(view.root), /（迟交）/)
+    assert.ok(
+      nodes(view.root, 'el-alert').every((n) => !String(n.props.title).includes('指定成员')),
+    )
+  } finally {
+    view.dispose()
+  }
+})
+
 test('自行重交额度为零仍可首次提交，首次之后按额度锁定', async () => {
   const view = await student({ a: { allow_resubmit_count: 0 } })
   const field = nodes(view.root, 'el-input')[0]
   assert.equal(field.props.disabled, false)
+  await input(nodes(view.root, 'FileDropZone')[0], new File(['ok'], 'work.txt'))
   await input(field, '零次重交额度的首次答案')
   await click(button(view, '确认提交'))
   assert.equal(view.calls.length, 1)
-  assert.equal(view.calls[0].metadata.content, '零次重交额度的首次答案')
+  assert.equal(JSON.parse(view.calls[0].metadata.content).answers.legacy, '零次重交额度的首次答案')
 })
 
 test('student page and policy reject ambiguous permissions instead of enabling submission', () => {
-  const page = { assignment: { id: 1 }, context: { can_submit: false }, submission: null }
+  const page = {
+    assignment: { id: 1 },
+    context: { can_submit: false },
+    submission: null,
+  }
   assert.equal(checkPage(page), page)
   page.context.can_submit = 'false'
   assert.throws(() => checkPage(page), /返回格式异常/)

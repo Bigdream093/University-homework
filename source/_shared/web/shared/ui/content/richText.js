@@ -30,7 +30,7 @@ export function editableRichText(content, format) {
 
 function renderRichText(content) {
   const html = DOMPurify.sanitize(String(content || ''), {
-    ADD_ATTR: ['colwidth', 'target'],
+    ADD_ATTR: ['colwidth', 'target', 'align', 'width'],
     FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form'],
   })
   const root = document.createElement('div')
@@ -50,4 +50,18 @@ function renderRichText(content) {
     } else image.replaceWith(document.createTextNode('[图片不可用]'))
   }
   return root.innerHTML
+}
+
+export async function confirmDiscard(form, initial, busy, ask) {
+  if (!busy && JSON.stringify(form) === initial) return true
+  try {
+    await ask(
+      busy ? '关闭后将放弃修改并停止未完成的图片上传。' : '关闭后将丢失未保存的修改。',
+      '放弃本次编辑？',
+      { confirmButtonText: '放弃修改', cancelButtonText: '继续编辑', type: 'warning' },
+    )
+    return true
+  } catch {
+    return false
+  }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useChunkUpload } from '../../_shared/web/shared/files/upload/useChunkUpload.js'
 import LoadErrorRetry from '../../_shared/web/shared/ui/list/LoadErrorRetry.vue'
@@ -30,10 +30,23 @@ const {
   loaded,
   loadError,
   load,
-  cancel,
 } = useAsyncList(
   async (signal) => (await api.get(`/courses/${props.courseId}/materials`, { signal })).data,
 )
+
+const compactStudentView = ref(false)
+if (props.mode === 'student') {
+  let viewport
+  function syncViewport() {
+    compactStudentView.value = Boolean(viewport?.matches)
+  }
+  onMounted(() => {
+    viewport = window.matchMedia?.('(max-width: 640px)')
+    syncViewport()
+    viewport?.addEventListener('change', syncViewport)
+  })
+  onScopeDispose(() => viewport?.removeEventListener('change', syncViewport))
+}
 
 const ordering = ref(false)
 async function moveMaterial(material, direction) {
@@ -50,6 +63,7 @@ async function moveMaterial(material, direction) {
 }
 const dialog = ref(false)
 const editId = ref(null)
+const originalFile = ref(null)
 const form = ref({ title: '', description: '', file: null })
 const materialMaxBytes = computed(() => clientPolicy.materialUploadMaxBytes || 0)
 const materialLimitLabel = computed(() => {
@@ -59,7 +73,17 @@ const materialLimitLabel = computed(() => {
 })
 const uploading = ref(false)
 const upload = useChunkUpload(),
-  { percent, state, busy, loaded: uploadedBytes, total, canPause, canCancel } = upload
+  {
+    percent,
+    state,
+    busy,
+    loaded: uploadedBytes,
+    total,
+    canPause,
+    canCancel,
+    canRestart,
+    phase,
+  } = upload
 const readers = ref([]),
   readersDialog = ref(false)
 const startingIds = ref(new Set())
@@ -74,7 +98,9 @@ async function showReaders(material) {
 }
 
 function openMaterialDialog(material) {
+  upload.resetDisplay?.()
   editId.value = material?.id || null
+  originalFile.value = material || null
   form.value = {
     title: material?.title || '',
     description: material?.description || '',
@@ -83,7 +109,23 @@ function openMaterialDialog(material) {
   dialog.value = true
 }
 
-async function save() {
+function chooseMaterial(file) {
+  if (form.value.file !== file) upload.resetDisplay?.()
+  form.value.file = file
+}
+async function restartUpload() {
+  try {
+    await ElMessageBox.confirm('将从头上传文件，已选文件、标题和说明会保留。', '重新上传', {
+      confirmButtonText: '重新上传',
+      cancelButtonText: '保留进度',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  if (canRestart.value) await save(true)
+}
+async function save(restart = false) {
   if (!form.value.title.trim()) {
     ElMessage.warning('请填写资料标题')
     return
@@ -100,6 +142,7 @@ async function save() {
   try {
     const metadata = { title: form.value.title, description: form.value.description }
     await upload.start({
+      restart: restart === true,
       kind: 'material',
       target: editId.value
         ? { mode: 'update', material_id: editId.value }
@@ -120,7 +163,7 @@ async function save() {
     ElMessage.success(editId.value ? '资料已更新' : '资料已上传')
     load()
   } catch (error) {
-    if (!['UPLOAD_PAUSED', 'UPLOAD_CANCELLED'].includes(error.code))
+    if (!['UPLOAD_PAUSED', 'UPLOAD_CANCELLED', 'UPLOAD_RECOVERY_PAUSED'].includes(error.code))
       ElMessage.error(messageOf(error))
   } finally {
     uploading.value = false
@@ -154,17 +197,10 @@ async function removeMaterial(material) {
   }
 }
 
-if (props.mode === 'teacher') useRefresh(load)
-else {
-  watch(
-    () => props.active,
-    (active) => {
-      if (active) load()
-      else cancel()
-    },
-    { immediate: true },
-  )
-}
+useRefresh(
+  load,
+  props.mode === 'student' ? { active: () => props.active, minInterval: 15000 } : undefined,
+)
 </script>
 
 <template>
@@ -182,19 +218,40 @@ else {
       </div>
     </div>
     <LoadErrorRetry v-if="loadError" :message="loadError" @retry="load" />
-    <el-table v-if="materials.length" :data="materials" stripe border>
-      <el-table-column prop="title" label="标题" min-width="180" />
-      <el-table-column prop="file_name" label="文件" min-width="220" />
+    <ul
+      v-if="materials.length && compactStudentView"
+      class="material-cards"
+      aria-label="学习资料列表"
+    >
+      <li v-for="material in materials" :key="material.id" class="material-card">
+        <div class="material-card-info">
+          <strong>{{ material.title }}</strong>
+          <span>{{ material.file_name }} · {{ formatFileSize(material.file_size) }}</span>
+        </div>
+        <el-button
+          size="small"
+          type="primary"
+          :aria-label="`下载 ${material.title}`"
+          :loading="startingIds.has(material.id)"
+          :disabled="startingIds.has(material.id)"
+          @click="downloadMaterial(material)"
+          >下载</el-button
+        >
+      </li>
+    </ul>
+    <el-table v-else-if="materials.length" :data="materials" stripe border>
+      <el-table-column prop="title" label="标题" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="file_name" label="文件" min-width="160" show-overflow-tooltip />
       <el-table-column label="大小" width="100">
         <template #default="{ row }">{{ formatFileSize(row.file_size) }}</template>
       </el-table-column>
       <el-table-column
         prop="download_count"
         :label="mode === 'teacher' ? '学生下载次数' : '下载次数'"
-        :width="mode === 'teacher' ? 130 : 100"
+        :width="mode === 'teacher' ? 110 : 80"
       />
-      <el-table-column prop="created_at" label="上传时间" width="180" />
-      <el-table-column v-if="mode === 'teacher'" label="排序" width="190">
+      <el-table-column prop="created_at" label="上传时间" width="158" />
+      <el-table-column v-if="mode === 'teacher'" label="排序" width="160">
         <template #default="{ row, $index }">
           <el-button
             link
@@ -215,7 +272,7 @@ else {
           >
         </template>
       </el-table-column>
-      <el-table-column label="操作" :width="mode === 'teacher' ? 260 : 100">
+      <el-table-column label="操作" :width="mode === 'teacher' ? 228 : 80">
         <template #default="{ row }">
           <el-button v-if="mode === 'teacher'" link @click="showReaders(row)"
             >查看下载记录</el-button
@@ -245,24 +302,31 @@ else {
     <el-dialog
       v-if="mode === 'teacher'"
       v-model="dialog"
+      destroy-on-close
       :title="editId ? '编辑资料' : '上传资料'"
+      :show-close="!busy"
+      :close-on-click-modal="!busy"
+      :close-on-press-escape="!busy"
       width="min(700px, 94vw)"
       append-to-body
     >
-      <el-form label-position="top" :disabled="busy">
+      <el-form label-position="top" :disabled="busy || phase === 'uncertain'">
         <el-form-item label="标题">
           <el-input v-model="form.title" />
         </el-form-item>
         <el-form-item label="说明（可选）">
           <el-input v-model="form.description" type="textarea" :rows="3" />
         </el-form-item>
-        <el-form-item label="文件">
+        <el-form-item :label="editId ? '资料附件' : '资料附件（必选）'">
           <FileDropZone
-            v-model="form.file"
-            :disabled="busy"
-            :placeholder="
-              editId ? '不更换文件（如需要请拖拽或重新选择）' : '点击选择或拖拽文件到这里'
-            "
+            :key="editId || 'new'"
+            :model-value="form.file"
+            @update:model-value="chooseMaterial"
+            :disabled="busy || phase === 'uncertain'"
+            :original="originalFile"
+            :max-bytes="materialMaxBytes"
+            placeholder="选择课程资料"
+            material
           >
             <span class="upload-dropzone__tag">文档、图片、视频、设计源文件和压缩包</span>
             <span v-if="materialLimitLabel" class="upload-dropzone__tag"
@@ -276,12 +340,21 @@ else {
         已传 {{ (uploadedBytes / 1024 / 1024).toFixed(1) }} MB /
         {{ total ? (total / 1024 / 1024).toFixed(1) + ' MB' : '总大小待确认' }}
       </p>
-      <p role="status">{{ state }}</p>
+      <p v-if="form.file && !state" class="hint">文件已选择，点击「保存」后开始上传。</p>
+      <p role="status" class="transfer-status" :class="canRestart ? 'failed' : phase">
+        {{ state }}
+      </p>
       <template #footer>
         <el-button :disabled="busy" @click="dialog = false">关闭</el-button
         ><el-button v-if="canPause" @click="upload.pause">暂停</el-button
+        ><el-button v-if="canRestart" :disabled="busy || !form.file" @click="restartUpload"
+          >重新上传</el-button
         ><el-button v-if="canCancel" type="danger" plain @click="upload.cancel">取消上传</el-button>
-        <el-button type="primary" :loading="uploading" @click="save">保存</el-button>
+        <el-button type="primary" :loading="uploading" @click="save()">
+          {{
+            phase === 'paused' ? '继续上传' : phase === 'uncertain' ? '查询结果' : '保存'
+          }}</el-button
+        >
       </template>
     </el-dialog>
     <el-dialog
@@ -321,5 +394,30 @@ else {
 }
 .material-view-actions {
   display: flex;
+}
+.material-cards {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.material-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.material-card-info {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.material-card-info span {
+  color: var(--color-text-muted);
+  font-size: 13px;
 }
 </style>

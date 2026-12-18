@@ -46,7 +46,7 @@ test('批改页：移除批量评分，保留批量退回', async () => {
     nodes(view.root, 'el-radio-button')
       .map(textOf)
       .map((text) => text.replace(/（.*$/, '')),
-    ['未交', '待批改', '已退回', '已经评分'],
+    ['未交', '待批改', '已退回', '已经评分', '全部提交', '★ 优秀'],
   )
   assert.equal(nodes(view.root, 'el-checkbox').length, 0)
 })

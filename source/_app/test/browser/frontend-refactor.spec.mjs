@@ -30,12 +30,12 @@ test('拆分课程页：新建与编辑作业、学生弹窗、成绩设置及 C
     localStorage.setItem('hw_session', JSON.stringify({ token: actor.token, user: actor.user }))
   }, actor)
   await page.goto(`/teacher/courses/${course.id}`)
-  await expect(page.getByText('A列学号，B列姓名，首行为表头')).not.toBeVisible()
+  await expect(page.getByText('仅支持 .xlsx，首行为表头，A 列学号，B 列姓名')).not.toBeVisible()
   await page.getByRole('button', { name: '发布新作业', exact: true }).click()
   const form = page.getByRole('dialog', { name: '创建作业', exact: true })
   await form.getByLabel('作业标题', { exact: true }).fill('独立表单测试')
   await form.getByLabel('作业摘要', { exact: true }).fill('简要说明任务和成果要求')
-  await form.getByLabel('允许的文件后缀名（留空表示不限制）').fill('.ZIP；dwg')
+  await form.getByLabel('允许的文件后缀名', { exact: true }).fill('.ZIP；dwg')
   await form.getByRole('button', { name: '保存', exact: true }).click()
   await expect(form).not.toBeVisible()
   await expect(page.getByRole('heading', { name: /^独立表单测试\s*个人作业$/ })).toBeVisible()
@@ -44,7 +44,7 @@ test('拆分课程页：新建与编辑作业、学生弹窗、成绩设置及 C
   const edit = page.getByRole('dialog', { name: '编辑作业', exact: true })
   await expect(edit.getByLabel('作业标题', { exact: true })).toHaveValue('独立表单测试')
   await expect(edit.getByLabel('作业摘要', { exact: true })).toHaveValue('简要说明任务和成果要求')
-  await expect(edit.getByLabel('允许的文件后缀名（留空表示不限制）')).toHaveValue('zip,dwg')
+  await expect(edit.getByLabel('允许的文件后缀名', { exact: true })).toHaveValue('zip,dwg')
   await edit.getByLabel('作业标题', { exact: true }).fill('已编辑作业')
   await edit.getByRole('button', { name: '保存', exact: true }).click()
   await expect(edit).not.toBeVisible()
@@ -61,7 +61,7 @@ test('拆分课程页：新建与编辑作业、学生弹窗、成绩设置及 C
   await expect(
     page.getByRole('dialog', { name: '成绩占比设置（平时作业）', exact: true }),
   ).toBeVisible()
-  await page.getByRole('button', { name: '完成', exact: true }).click()
+  await page.getByRole('button', { name: '返回核对', exact: true }).click()
   expect(errors).toEqual([])
   expect(await page.evaluate(() => window.cspViolations)).toEqual([])
   await page.screenshot({
@@ -97,15 +97,20 @@ test('CSP enforce: blocks inline script injection and permits WASM hashing', asy
 
 test('登录：凭据控件对齐且适配窄屏', async ({ browser, baseURL }) => {
   const context = await browser.newContext({
-    baseURL,
+    baseURL: 'http://desktop.test',
     userAgent: 'KexuTeacher/1.7.5',
   })
   const page = await context.newPage()
+  await page.route('http://desktop.test/**', async (route) => {
+    const url = new URL(route.request().url())
+    const response = await route.fetch({ url: new URL(url.pathname + url.search, baseURL).href })
+    await route.fulfill({ response })
+  })
   await page.addInitScript((username) => {
     window.kexuDesktop = {
       getSavedCredentials: async () => ({
         available: true,
-        credentials: { username, password: 'demo-only' },
+        credentials: { username },
       }),
       saveCredentials: async () => {},
       clearCredentials: async () => {},
@@ -116,7 +121,7 @@ test('登录：凭据控件对齐且适配窄屏', async ({ browser, baseURL }) 
   const controls = page.locator('.credential-controls')
   await expect(controls.getByRole('checkbox', { name: '记住账号和密码' })).toBeChecked()
   const clearButton = controls.getByRole('button', {
-    name: '清除已保存密码',
+    name: '清除已保存的账号和密码',
   })
   await expect(clearButton).toBeVisible()
   const aligned = await controls.evaluate((element) => {

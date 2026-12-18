@@ -1,6 +1,6 @@
 import { app, assert, call, fixture, login, request, test } from './_support/unified-workflows.js'
 
-test('F13 assignment extension whitelist: strict input rules, per-assignment rejection and 20MiB upload limit', async () => {
+test('F13 assignment extension whitelist: strict input rules, per-assignment rejection and 30MiB upload limit', async () => {
   const { c } = await fixture()
   await call(
     'teacher',
@@ -38,8 +38,7 @@ test('F13 assignment extension whitelist: strict input rules, per-assignment rej
     },
     400,
   )
-  // 在线作答作业带后缀字段：忽略并存储为不限制
-  const ignored = await call(
+  await call(
     'teacher',
     'post',
     '/courses/' + c.id + '/assignments',
@@ -49,9 +48,8 @@ test('F13 assignment extension whitelist: strict input rules, per-assignment rej
       type: 'online',
       allowed_extensions: 'dwg',
     },
-    201,
+    400,
   )
-  assert.equal(ignored.allowed_extensions, null)
   const doc = await call(
     'teacher',
     'post',
@@ -92,12 +90,12 @@ test('F13 assignment extension whitelist: strict input rules, per-assignment rej
     '/courses/' + c.id + '/assignments',
     {
       assignment_summary: '作业任务说明',
-      title: '二十兆作业',
+      title: '三十兆作业',
       type: 'document',
       status: 'published',
       allow_resubmit_count: -1,
       deadline: '2099-01-01 00:00:00',
-      max_file_mb: 20,
+      max_file_mb: 30,
       allowed_extensions: 'zip',
     },
     201,
@@ -106,7 +104,7 @@ test('F13 assignment extension whitelist: strict input rules, per-assignment rej
     .post('/api/assignments/' + small.id + '/submit')
     .set('Authorization', 'Bearer ' + (await login('bob')))
     .set('Idempotency-Key', 'size-key')
-    .attach('file', Buffer.alloc(21 * 1024 * 1024), { filename: 'big.zip' })
+    .attach('file', Buffer.alloc(31 * 1024 * 1024), { filename: 'big.zip' })
   assert.equal(oversize.status, 413, oversize.text)
   await call(
     'teacher',

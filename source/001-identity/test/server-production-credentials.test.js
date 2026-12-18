@@ -43,10 +43,10 @@ test('production setup protects database initialization and lets students use th
     ;({ db } = await import('../../_app/server/src/database/db.js'))
     assert.equal(db.prepare("SELECT id FROM users WHERE role='teacher'").get(), undefined)
 
-    const password = 'Fixture-teacher-only-53!'
+    const password = '123456'
     const init = spawnSync(process.execPath, ['scripts/initialize-teacher.mjs'], {
       cwd: serverRoot,
-      env: { ...env, BOOTSTRAP_TEACHER_PASSWORD: password },
+      env,
       encoding: 'utf8',
     })
     assert.equal(init.status, 0, init.stderr)
@@ -78,9 +78,8 @@ test('production setup protects database initialization and lets students use th
     const first = await add('fixture-one')
     const second = await add('fixture-two')
     assert.equal(first.headers['cache-control'], 'no-store')
-    assert.equal(first.body.temporaryPassword, '123456')
-    assert.equal(second.body.temporaryPassword, '123456')
-    await login('teacher', '123456').expect(401)
+    assert.equal(first.body.temporaryPassword, undefined)
+    assert.equal(second.body.temporaryPassword, undefined)
     const importRoster = async (rows) => {
       const workbook = new ExcelJS.Workbook()
       workbook.addWorksheet('学生名单').addRows([['学号', '姓名'], ...rows])
@@ -90,13 +89,14 @@ test('production setup protects database initialization and lets students use th
         .attach('file', Buffer.from(await workbook.xlsx.writeBuffer()), 'roster.xlsx')
         .expect(200)
     }
-    const imported = await importRoster([['imported-student', '导入学生'], ['teacher', '教师账号']])
+    const imported = await importRoster([
+      ['imported-student', '导入学生'],
+      ['teacher', '教师账号'],
+    ])
     assert.equal(imported.headers['cache-control'], 'no-store')
     assert.equal(imported.body.created, 1)
     assert.equal(imported.body.joined, 1)
-    assert.deepEqual(imported.body.temporaryCredentials, [
-      { username: 'imported-student', password: '123456' },
-    ])
+    assert.equal(imported.body.temporaryCredentials, undefined)
     assert.deepEqual(imported.body.failed, [{ row: 3, reason: '该账号为教师账号' }])
     const importedStudent = await login('imported-student', '123456').expect(200)
     const importedCourses = await api
@@ -104,7 +104,7 @@ test('production setup protects database initialization and lets students use th
       .set('Authorization', 'Bearer ' + importedStudent.body.token)
       .expect(200)
     assert.ok(importedCourses.body.some(({ id }) => id === course.body.id))
-    const student = await login('fixture-one', first.body.temporaryPassword).expect(200)
+    const student = await login('fixture-one', '123456').expect(200)
     const studentHeader = 'Bearer ' + student.body.token
     await api.get('/api/auth/session').set('Authorization', studentHeader).expect(200)
     const courses = await api.get('/api/my/courses').set('Authorization', studentHeader).expect(200)
@@ -112,29 +112,56 @@ test('production setup protects database initialization and lets students use th
     await api
       .put('/api/auth/password')
       .set('Authorization', studentHeader)
-      .send({ oldPassword: first.body.temporaryPassword, newPassword: 'Fixture-student-64!' })
+      .send({ oldPassword: '123456', newPassword: 'abc12' })
+      .expect(400, { message: '新密码至少6位' })
+    await api
+      .put('/api/auth/password')
+      .set('Authorization', studentHeader)
+      .send({ oldPassword: '123456', newPassword: 'abc123' })
       .expect(200)
     await api.get('/api/auth/session').set('Authorization', studentHeader).expect(401)
     const repeated = await importRoster([['fixture-one', '已改密学生']])
     assert.equal(repeated.body.duplicated, 1)
     assert.equal(repeated.body.temporaryCredentials, undefined)
     await login('fixture-one', '123456').expect(401)
-    const changed = await login('fixture-one', 'Fixture-student-64!').expect(200)
+    const changed = await login('fixture-one', 'abc123').expect(200)
     assert.equal(changed.body.user.mustChangePassword, undefined)
     const reset = await api
       .post('/api/students/' + student.body.user.id + '/reset-password')
       .set('Authorization', teacherHeader)
       .expect(200)
-    assert.notEqual(reset.body.temporaryPassword, first.body.temporaryPassword)
+    assert.equal(reset.body.message, '密码已重置为 123456')
     await api
       .get('/api/auth/session')
       .set('Authorization', 'Bearer ' + changed.body.token)
       .expect(401)
-    const afterReset = await login('fixture-one', reset.body.temporaryPassword).expect(200)
+    const afterReset = await login('fixture-one', '123456').expect(200)
     await api
       .get('/api/my/courses')
       .set('Authorization', 'Bearer ' + afterReset.body.token)
       .expect(200)
+    await api
+      .put('/api/auth/password')
+      .set('Authorization', teacherHeader)
+      .send({ oldPassword: password, newPassword: 'Changed-teacher-32!' })
+      .expect(200)
+    const run = (file) =>
+      spawnSync(process.execPath, ['scripts/' + file], {
+        cwd: serverRoot,
+        env,
+        encoding: 'utf8',
+      })
+    const again = run('initialize-teacher.mjs')
+    assert.equal(again.status, 0, again.stderr)
+    const current = await login('teacher', 'Changed-teacher-32!').expect(200)
+    const restored = run('reset-teacher.mjs')
+    assert.equal(restored.status, 0, restored.stderr)
+    await api
+      .get('/api/auth/session')
+      .set('Authorization', 'Bearer ' + current.body.token)
+      .expect(401)
+    await login('teacher', '123456').expect(200)
+    assert.ok(db.prepare('SELECT id FROM courses WHERE id=?').get(course.body.id))
   } finally {
     db?.close()
     fs.rmSync(root, { recursive: true, force: true })

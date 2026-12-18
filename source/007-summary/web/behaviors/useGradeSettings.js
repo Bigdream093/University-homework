@@ -25,7 +25,9 @@ export function useGradeSettings(assignments, courseId) {
     ])
   const dirty = computed(() => snapshotOf(draft) !== snapshotOf(savedConfig.value))
   const finalCandidates = computed(() =>
-    assignments.value.filter((a) => ['published', 'closed'].includes(a.status)),
+    assignments.value.filter(
+      (a) => ['published', 'closed'].includes(a.status) && Number(a.counts_toward_grade ?? 1) === 1,
+    ),
   )
   const weightRows = computed(() =>
     finalCandidates.value.filter((a) => a.id !== Number(draft.final_assignment_id)),

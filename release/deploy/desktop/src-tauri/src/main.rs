@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod download_history;
+mod download_location;
 
 use download_history::{CompletedDownload, FileStatus};
 use futures_util::StreamExt;
@@ -81,7 +82,8 @@ struct SavedCredential {
 #[serde(rename_all = "camelCase")]
 struct CredentialResult {
     available: bool,
-    credentials: Option<SavedCredential>,
+    status: &'static str,
+    credentials: Option<RememberedAccount>,
 }
 
 #[derive(Serialize)]
@@ -98,7 +100,7 @@ fn read_settings(path: &Path) -> Settings {
         .and_then(|contents| serde_json::from_slice::<Settings>(&contents).ok())
         .and_then(|settings| normalize_server_url(&settings.server_url).ok())
         .map(|server_url| Settings {
-            server_url: if server_url == "http://nas.local:34567" {
+            server_url: if matches!(server_url.as_str(), "http://nas.local:34567" | "http://nas.local:12345") {
                 DEFAULT_SERVER.trim().into()
             } else {
                 server_url
@@ -120,11 +122,11 @@ fn normalize_server_url(input: &str) -> Result<String, String> {
         return Err("请输入服务器地址".into());
     }
     if !input.contains("://") {
-        input = format!("https://{input}");
+        input = format!("http://{input}");
     }
     let url = Url::parse(&input).map_err(|_| "服务器地址格式无效")?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return Err("服务器地址必须使用 http 或 https".into());
+    if url.scheme() != "http" {
+        return Err("服务器地址仅支持 HTTP".into());
     }
     if !url.username().is_empty() || url.password().is_some() || url.host().is_none() {
         return Err("服务器地址中不能包含账号或密码".into());
@@ -217,12 +219,17 @@ fn allowed_download_endpoint(endpoint: &str, role: &str) -> bool {
             || path
                 .strip_prefix("/api/group-submissions/")
                 .is_some_and(|rest| valid_teacher_download_path(rest, url.query()))
-            || (url.query().is_none()
+            || (url.query().is_none() && path.strip_prefix("/api/assignments/")
+                .and_then(|rest| rest.strip_suffix("/excellent-list"))
+                .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())))
+            || (url.query().map_or(true, |q| q.strip_prefix("ids=").is_some_and(|ids| {
+                ids.split(',').all(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+            }))
                 && path.strip_prefix("/api/assignments/").is_some_and(|rest| {
                     rest.strip_suffix("/package")
                         .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
                 }))
-            || (url.query().is_none()
+            || (matches!(url.query(), None | Some("detail=1"))
                 && path.strip_prefix("/api/courses/").is_some_and(|rest| {
                     rest.strip_suffix("/summary/export")
                         .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
@@ -782,6 +789,40 @@ async fn save_server(
     Ok(serde_json::json!({"ok":true,"serverUrl":server_url}))
 }
 
+// The webview receives only the username. Never serialize a stored secret into the page.
+#[derive(Serialize)]
+struct RememberedAccount {
+    username: String,
+}
+
+#[tauri::command]
+async fn login_with_saved_password(
+    window: WebviewWindow,
+    state: State<'_, DesktopState>,
+    username: String,
+) -> Result<serde_json::Value, String> {
+    let server = read_settings(&state.settings_path).server_url;
+    require_window(&window, &state)?;
+    let current = window.url().map_err(|_| "无法读取当前页面")?;
+    if !matches!(current.path(), "/" | "/login") || origin(current.as_str())? != origin(&server)? {
+        return Err("请在当前服务器登录页操作".into());
+    }
+    let service = credential_service(&server)?;
+    let entry = Entry::new(&service, "saved-account").map_err(|_| "系统凭据不可用")?;
+    let value = entry.get_password().map_err(|_| "请重新输入密码")?;
+    let saved: SavedCredential = serde_json::from_str(&value).map_err(|_| "请重新输入密码")?;
+    if saved.username != username {
+        return Err("账号已变更，请重新输入密码".into());
+    }
+    let response = state.client.post(format!("{server}/api/auth/login"))
+        .timeout(Duration::from_secs(15))
+        .json(&saved).send().await.map_err(|_| "连接失败，请检查服务器地址")?;
+    let status = response.status().as_u16();
+    let data = response.json::<serde_json::Value>().await.map_err(|_| "登录响应无效")?;
+    require_window(&window, &state)?;
+    Ok(serde_json::json!({ "status": status, "data": data }))
+}
+
 #[tauri::command]
 fn get_saved_credentials(
     window: WebviewWindow,
@@ -789,29 +830,24 @@ fn get_saved_credentials(
 ) -> Result<CredentialResult, String> {
     require_window(&window, &state)?;
     let current = window.url().map_err(|_| "无法读取当前页面")?;
-    if current.scheme() != "https" || !matches!(current.path(), "/" | "/login" | "/password") {
-        return Ok(CredentialResult { available: false, credentials: None });
+    if !matches!(current.path(), "/" | "/login" | "/password") {
+        return Ok(CredentialResult { available: false, status: "page_unavailable", credentials: None });
     }
-    let settings = read_settings(&state.settings_path);
-    let service = credential_service(&settings.server_url)?;
-    let entry = Entry::new(&service, "saved-account").map_err(|_| "安全密码存储不可用")?;
-    match entry.get_password() {
-        Ok(value) => {
-            let credentials = serde_json::from_str::<SavedCredential>(&value).ok();
-            Ok(CredentialResult {
-                available: true,
-                credentials,
-            })
-        }
-        Err(keyring::Error::NoEntry) => Ok(CredentialResult {
-            available: true,
-            credentials: None,
-        }),
-        Err(_) => Ok(CredentialResult {
-            available: false,
-            credentials: None,
-        }),
-    }
+    let service = credential_service(current.as_str())?;
+    let entry = match Entry::new(&service, "saved-account") {
+        Ok(entry) => entry,
+        Err(_) => return Ok(CredentialResult { available: false, status: "storage_unavailable", credentials: None }),
+    };
+    let (status, credentials) = match entry.get_password() {
+        Ok(value) => match serde_json::from_str::<SavedCredential>(&value) {
+            Ok(saved) if !saved.username.trim().is_empty() && !saved.password.is_empty() =>
+                ("saved", Some(RememberedAccount { username: saved.username })),
+            _ => ("invalid_record", None),
+        },
+        Err(keyring::Error::NoEntry) => ("empty", None),
+        Err(_) => ("storage_unavailable", None),
+    };
+    Ok(CredentialResult { available: matches!(status, "saved" | "empty" | "invalid_record"), status, credentials })
 }
 
 #[tauri::command]
@@ -823,8 +859,8 @@ fn save_credentials(
 ) -> Result<CredentialResult, String> {
     require_window(&window, &state)?;
     let current = window.url().map_err(|_| "无法读取当前页面")?;
-    if current.scheme() != "https" || !matches!(current.path(), "/" | "/login" | "/password") {
-        return Ok(CredentialResult { available: false, credentials: None });
+    if !matches!(current.path(), "/" | "/login" | "/password") {
+        return Ok(CredentialResult { available: false, status: "page_unavailable", credentials: None });
     }
     if credentials.username.trim().is_empty()
         || credentials.username.len() > 200
@@ -833,10 +869,10 @@ fn save_credentials(
     {
         return Err("账号或密码格式无效".into());
     }
-    let settings = read_settings(&state.settings_path);
-    let service = credential_service(&settings.server_url)?;
+    let service = credential_service(current.as_str())?;
     let entry = Entry::new(&service, "saved-account").map_err(|_| "安全密码存储不可用")?;
-    if remember.unwrap_or(true) {
+    let remember = remember.unwrap_or(true);
+    if remember {
         entry
             .set_password(&serde_json::to_string(&credentials).map_err(|_| "无法保存账号信息")?)
             .map_err(|_| "无法保存账号信息")?;
@@ -845,6 +881,7 @@ fn save_credentials(
     }
     Ok(CredentialResult {
         available: true,
+        status: if remember { "saved" } else { "empty" },
         credentials: None,
     })
 }
@@ -856,24 +893,24 @@ fn clear_credentials(
     username: Option<String>,
 ) -> Result<serde_json::Value, String> {
     require_window(&window, &state)?;
-    if window.label() != "main" {
-        return Err("仅登录页面可访问已保存的账号信息".into());
+    let current = window.url().map_err(|_| "无法读取当前页面")?;
+    if !matches!(current.path(), "/" | "/login" | "/password") {
+        return Err("仅身份页面可清除已保存的账号信息".into());
     }
-    let settings = read_settings(&state.settings_path);
-    let service = credential_service(&settings.server_url)?;
+    let service = credential_service(current.as_str())?;
     let entry = Entry::new(&service, "saved-account").map_err(|_| "安全密码存储不可用")?;
     if let Some(username) = username {
-        if let Ok(value) = entry.get_password() {
-            if serde_json::from_str::<SavedCredential>(&value)
-                .is_ok_and(|saved| saved.username.eq_ignore_ascii_case(username.trim()))
-            {
-                let _ = entry.delete_credential();
-            }
+        match entry.get_password() {
+            Ok(value) if serde_json::from_str::<SavedCredential>(&value)
+                .is_ok_and(|saved| saved.username.eq_ignore_ascii_case(username.trim())) => {}
+            Ok(_) | Err(keyring::Error::NoEntry) => return Ok(serde_json::json!({"available":true})),
+            Err(_) => return Err("无法读取账号信息".into()),
         }
-    } else {
-        let _ = entry.delete_credential();
     }
-    Ok(serde_json::json!({"available":true}))
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(serde_json::json!({"available":true})),
+        Err(_) => Err("无法清除账号信息".into()),
+    }
 }
 
 #[tauri::command]
@@ -1146,10 +1183,12 @@ async fn open_completed_download_folder(
     let record = history.iter().find(|record| record.request_id == request_id)
         .ok_or("下载记录不存在")?;
     let status = download_history::file_status(&record.path);
-    if status == FileStatus::Available {
-        reveal_download(&record.path)?;
-    }
-    Ok(serde_json::json!({ "status": status }))
+    let location = if status == FileStatus::Available {
+        Some(download_location::reveal(&record.path)?)
+    } else {
+        None
+    };
+    Ok(serde_json::json!({ "status": status, "location": location }))
 }
 
 #[tauri::command]
@@ -1189,26 +1228,12 @@ fn open_download_folder(
         }
         record.target_path.clone()
     };
-    match download_history::file_status(&file) {
-        FileStatus::Available => reveal_download(&file)?,
+    let location = match download_history::file_status(&file) {
+        FileStatus::Available => download_location::reveal(&file)?,
         FileStatus::Missing => return Err("文件已移动或删除".into()),
         FileStatus::Unavailable => return Err("暂时无法访问保存位置".into()),
-    }
-    Ok(serde_json::json!({"opened":true}))
-}
-
-fn reveal_download(file: &Path) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    Command::new("explorer.exe")
-        .arg(format!("/select,{}", file.display()))
-        .spawn()
-        .map_err(|_| "无法打开下载文件夹")?;
-    #[cfg(not(target_os = "windows"))]
-    Command::new("xdg-open")
-        .arg(file.parent().unwrap_or(Path::new(".")))
-        .spawn()
-        .map_err(|_| "无法打开下载文件夹")?;
-    Ok(())
+    };
+    Ok(serde_json::json!({ "opened": true, "location": location }))
 }
 
 #[tauri::command]
@@ -1312,10 +1337,26 @@ fn open_external(
     Ok(())
 }
 
+fn request_setup_window(app: &AppHandle) {
+    // WebView2 creation must not block the Windows menu or window event loop.
+    static OPENING: Mutex<()> = Mutex::new(());
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(_guard) = OPENING.try_lock() else { return };
+        if let Err(error) = create_setup_window(&app, app.state::<DesktopState>().inner()) {
+            eprintln!("无法打开服务器设置: {error}");
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.eval("alert('无法打开服务器设置，请重试。')");
+            }
+        }
+    });
+}
+
 fn create_setup_window(app: &AppHandle, settings: &DesktopState) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("setup") {
-        let _ = window.set_focus();
-        return Ok(());
+        window.unminimize()?;
+        window.show()?;
+        return window.set_focus();
     }
     WebviewWindowBuilder::new(app, "setup", WebviewUrl::App("setup.html".into()))
         .title(format!("{}－服务器设置", settings.product_name))
@@ -1356,17 +1397,19 @@ fn create_main_window(app: &AppHandle, state: &DesktopState, server: &str) -> ta
         })
         .build()?;
     let open_setup_app = app.clone();
-    let open_setup_state = state.clone();
     let reload_app = app.clone();
     let exit_app = app.clone();
     let open_server_app = app.clone();
     window.set_menu(build_menu(app, state)?)?;
     app.on_menu_event(move |_app, event| match event.id().as_ref() {
         "reload" => { if let Some(window) = reload_app.get_webview_window("main") { let _ = window.eval("location.reload()"); } }
-        "settings" => { let _ = create_setup_window(&open_setup_app, &open_setup_state); }
+        "settings" => request_setup_window(&open_setup_app),
         "open-server" => { if let Some(window) = open_server_app.get_webview_window("main") { let _ = window.eval("window.mohenDesktop?.openServerInBrowser?.()"); } }
-        "check-updates" => { if let Some(window) = open_server_app.get_webview_window("main") { let _ = window.eval("window.mohenDesktop?.checkForUpdates?.()"); } }
-        "about" => { if let Some(window) = open_server_app.get_webview_window("main") { let _ = window.eval(format!("alert('课程助手\\n版本 {VERSION}\\n页面与数据由您的 NAS 服务提供。')")); } }
+        "about" => {
+            if let Some(window) = open_server_app.get_webview_window("main") {
+                let _ = window.eval(format!("alert('课程助手\\n版本 {VERSION}')"));
+            }
+        }
         "quit" => exit_app.exit(0),
         _ => {}
     });
@@ -1386,26 +1429,11 @@ fn build_menu(app: &AppHandle, state: &DesktopState) -> tauri::Result<Menu<tauri
             &MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?,
         ],
     )?;
-    let edit_menu = Submenu::with_items(
-        app,
-        "编辑",
-        true,
-        &[
-            &PredefinedMenuItem::undo(app, Some("撤销"))?,
-            &PredefinedMenuItem::redo(app, Some("重做"))?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, Some("剪切"))?,
-            &PredefinedMenuItem::copy(app, Some("复制"))?,
-            &PredefinedMenuItem::paste(app, Some("粘贴"))?,
-            &PredefinedMenuItem::select_all(app, Some("全选"))?,
-        ],
-    )?;
     let help_menu = Submenu::with_items(
         app,
         "帮助",
         true,
         &[
-            &MenuItem::with_id(app, "check-updates", "检查客户端更新", true, None::<&str>)?,
             &MenuItem::with_id(
                 app,
                 "about",
@@ -1415,7 +1443,7 @@ fn build_menu(app: &AppHandle, state: &DesktopState) -> tauri::Result<Menu<tauri
             )?,
         ],
     )?;
-    Menu::with_items(app, &[&server_menu, &edit_menu, &help_menu])
+    Menu::with_items(app, &[&server_menu, &help_menu])
 }
 
 fn main() {
@@ -1423,8 +1451,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|arg| arg == "--connection-settings") {
-                let state = app.state::<DesktopState>();
-                let _ = create_setup_window(app, state.inner());
+                request_setup_window(app);
                 return;
             }
             if let Some(window) = app
@@ -1448,7 +1475,6 @@ fn main() {
                     .build()?,
             };
             app.manage(state.clone());
-            app.set_menu(build_menu(app.handle(), &state)?)?;
             if std::env::args().any(|arg| arg == "--connection-settings") {
                 create_setup_window(app.handle(), &state)?;
                 return Ok(());
@@ -1460,10 +1486,7 @@ fn main() {
                 if check_server_url(&settings.server_url, &state, VERSION).await.is_err()
                     && read_settings(&state.settings_path).server_url == settings.server_url
                 {
-                    let setup_app = startup_app.clone();
-                    let _ = startup_app.run_on_main_thread(move || {
-                        let _ = create_setup_window(&setup_app, &state);
-                    });
+                    request_setup_window(&startup_app);
                 }
             });
             Ok(())
@@ -1473,6 +1496,7 @@ fn main() {
             test_server,
             save_server,
             get_saved_credentials,
+            login_with_saved_password,
             save_credentials,
             clear_credentials,
             start_download,
@@ -1519,15 +1543,10 @@ mod tests {
     fn server_address_is_normalized_and_rejects_embedded_credentials() {
         assert!(normalize_server_url("nas.example:12345/?ignored=1#section").is_err());
         assert!(normalize_server_url("http://nas.example/course").is_err());
-        assert_eq!(normalize_server_url(" nas.example:12345/ ").unwrap(), "https://nas.example:12345");
-        assert_eq!(
-            normalize_server_url("https://nas.example/").unwrap(),
-            "https://nas.example"
-        );
-        assert_eq!(
-            normalize_server_url("HTTPS://nas.example/").unwrap(),
-            "https://nas.example"
-        );
+        assert_eq!(normalize_server_url(" nas.example:12345/ ").unwrap(), "http://nas.example:12345");
+        assert!(normalize_server_url("https://nas.example/").is_err());
+        assert!(normalize_server_url("HTTPS://nas.example/").is_err());
+        assert_eq!(super::DEFAULT_SERVER.trim(), "http://nas.local:12345");
         assert!(normalize_server_url("http://user:password@nas.example").is_err());
         assert!(normalize_server_url("ftp://nas.example").is_err());
     }
@@ -1542,6 +1561,12 @@ mod tests {
     fn download_endpoints_are_limited_by_role_and_route() {
         let summary = "/api/courses/12/summary/export";
         assert!(allowed_download_endpoint(summary, "teacher"));
+        for endpoint in ["/api/assignments/1/package?ids=1,2", "/api/courses/12/summary/export?detail=1"] {
+            assert!(allowed_download_endpoint(endpoint, "teacher"));
+            assert!(!allowed_download_endpoint(endpoint, "student"));
+        }
+        assert!(!allowed_download_endpoint("/api/assignments/1/package?ids=", "teacher"));
+        assert!(!allowed_download_endpoint("/api/assignments/1/package?ids=3&other=1", "teacher"));
         assert!(!allowed_download_endpoint(summary, "student"));
         assert!(!allowed_download_endpoint("/api/courses/12/summary", "teacher"));
         assert!(allowed_download_endpoint(

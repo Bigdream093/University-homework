@@ -21,7 +21,7 @@ test('teacher may change submission requirements without hiding earlier work', a
       type: 'document',
       status: 'published',
       allow_resubmit_count: -1,
-      max_file_mb: 200,
+      max_file_mb: 250,
       allowed_extensions: 'dwg',
     },
     201,
@@ -34,14 +34,14 @@ test('teacher may change submission requirements without hiding earlier work', a
   assert.equal(submitted.status, 201, submitted.text)
   const changed = await call('teacher', 'put', '/assignments/' + assignmentRow.id, {
     title: '新要求',
-    description: '之后改为在线提交',
-    type: 'online',
+    description: '之后改为追加提交',
+    type: 'document',
     submission_mode: 'append',
     max_file_mb: 10,
     total_score: 60,
     require_preview_image: false,
   })
-  assert.equal(changed.type, 'online')
+  assert.equal(changed.type, 'document')
   assert.equal(changed.total_score, 60)
   const rows = await submissionRows('teacher', assignmentRow.id),
     alice = rows.find((row) => row.username === 'alice')

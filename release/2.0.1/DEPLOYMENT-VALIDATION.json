@@ -1,0 +1,171 @@
+{
+  "version": "2.0.1",
+  "status": "partial",
+  "source": {
+    "version": "2.0.1",
+    "scope": "service",
+    "source_sha256": "57f6d28bb6e1b17346d3170515d77f7672c418e852ce1fdbeb2cf8a2cd681371",
+    "source_files": 234,
+    "built_at": "2026-12-18T14:11:00.790Z"
+  },
+  "production_data_used": false,
+  "production_nas_changed": false,
+  "publicly_published": false,
+  "build": {
+    "module_boundaries": "passed",
+    "web": "fresh production build",
+    "windows": "fresh native Windows x64 NSIS build"
+  },
+  "web": {
+    "artifact": "course-assistant-2.0.1-web.zip",
+    "sha256": "f2573d77424a99d47c82e1f26154b35eddae52685271672dd7376abd8ed21442",
+    "source": {
+      "version": "2.0.1",
+      "scope": "service",
+      "source_sha256": "57f6d28bb6e1b17346d3170515d77f7672c418e852ce1fdbeb2cf8a2cd681371",
+      "source_files": 234,
+      "built_at": "2026-12-18T14:11:00.790Z"
+    },
+    "isolated_tests": "Chrome grade save/reload, Excel preview and commit, and login regression passed"
+  },
+  "browser": {
+    "artifact": "课程助手-浏览器版.html",
+    "sha256": "62637bb5f15c1ac03bcd6e066a1a876efde1820d8721af54c279a0d160255ea6",
+    "mode": "direct-fixed-address-in-current-tab",
+    "isolated_chrome_navigation": "same-tab fixed destination, intercepted (no production request)",
+    "fixed_address": "http://nas.local:12345"
+  },
+  "windows": {
+    "artifact": "课程助手-Setup-2.0.1.exe",
+    "sha256": "f70d3354417d4a3cef2695147f453d53f37e359017f8bc42ff6c6d455f150700",
+    "bytes": 3763210,
+    "file_version": "2.0.1",
+    "product_version": "2.0.1",
+    "application_arch": "x64",
+    "signature": "not-signed; manual installation",
+    "installed_or_upgraded": "not tested; current installed app not changed",
+    "previous_revision_native_login": {
+      "version": "2.0.1",
+      "initiallyEmpty": true,
+      "manualSave": true,
+      "logoutKeepsCheckbox": true,
+      "blankPasswordLogin": true,
+      "restartKeepsCredential": true,
+      "fixtureCredentialRemoved": true,
+      "productionRequests": 0
+    },
+    "native_download_location": {
+      "tests": {
+        "rust": 7,
+        "bridge_acl": 4,
+        "chrome_history_fixture": 1
+      },
+      "native_exe_sha256": "156395043ad05b9186612d1266ae17a629eb991d8f9053d533460d79ab298bef",
+      "shell_imports": [
+        "SHOpenFolderAndSelectItems",
+        "SHParseDisplayName",
+        "ShellExecuteW"
+      ],
+      "default_server": "http://nas.local:12345",
+      "explorer_foreground": "not tested"
+    }
+  },
+  "nas": {
+    "offline_artifact": "course-assistant-2.0.1-linux-amd64.tar",
+    "sha256": "131750ebfa3390d6bfbd136a305d8f769c4d777ebe6af34d1f3314cdcd9f8f88",
+    "bytes": 105792000,
+    "tag": "course-assistant:2.0.1",
+    "platform": "linux/amd64",
+    "node": "24.24.0",
+    "image_manifest": "sha256:7b7d9d560800ba8f44e6e42613569aaeb6642bc99ece8f7ec2c7cd993b655edf",
+    "image_config": "sha256:7b7d9d560800ba8f44e6e42613569aaeb6642bc99ece8f7ec2c7cd993b655edf",
+    "layers": 17,
+    "reused_verified_base_and_dependency_layers": 7,
+    "reused_old_application_layers": 8,
+    "archive_reimport": "passed",
+    "isolated_startup": "passed (no network or mounted production data)",
+    "isolated_health": "2.0.1 with matching source fingerprint",
+    "isolated_web": "login, course-purpose and summary UI bundles HTTP 200; previous password hint removed",
+    "production_upgrade": "not-tested",
+    "source_zip": "course-assistant-2.0.1-nas-build.zip",
+    "source_zip_sha256": "fc53712156a25c29cc93a104f5f7dc9a5707ad75d413b7911788195ce4089dcc",
+    "source_zip_reset_and_compose": "source/build files and deployment configuration inspected; no NAS online build or production deployment",
+    "offline_source": {
+      "version": "2.0.1",
+      "scope": "service",
+      "source_sha256": "069ce80612dc4409890bd4f407f048ad27bb3bf9c4f245431fee600fa780c433",
+      "source_files": 234,
+      "built_at": "2026-12-18T14:47:43.048Z"
+    },
+    "runtime_rebuild": "verified previous offline image as base; old server/ and dist files removed from the runnable filesystem before copying current output; historical base layers retained",
+    "desktop_logout_revision": {
+      "focused_frontend_tests": 46,
+      "chrome_fixture": "two full-document logouts each for teacher and student; change-password feedback and browser SPA smoke passed before packaging",
+      "windows_installer": "unchanged; this revision is in the web assets",
+      "other_release_artifacts": "source ZIP and web ZIP regenerated for this release and include the revision",
+      "production_deployment": "not performed"
+    },
+    "password_eye_revision": {
+      "identity_tests": 53,
+      "chrome_fixture": "tested manual visibility by mouse and keyboard in browser and simulated Windows bridge; confirms the native saved-password placeholder stays masked and the toggle is disabled",
+      "windows_installer": "unchanged; this revision is in the web assets",
+      "production_deployment": "not performed"
+    },
+    "course_purpose_final_column_revision": {
+      "server_tests": 175,
+      "frontend_tests": 206,
+      "chrome_release_assets": "identity, course-purpose editing, merged final-grade column and Excel import",
+      "other_release_artifacts": "unchanged; standalone browser and Windows need no update, ZIP files are previous revision",
+      "production_deployment": "not performed"
+    }
+  },
+  "dependency_audit": {
+    "status": "advisories-found",
+    "scope": "production dependency lock",
+    "critical": 1,
+    "high": 12,
+    "moderate": 9,
+    "total": 22,
+    "production_recommendation": "assess and remediate before public production"
+  },
+  "test_evidence": {
+    "module_boundary": "passed",
+    "previous_source_acceptance": {
+      "server_passed": 174,
+      "frontend_passed": 206,
+      "windows_rust_passed": 7,
+      "chrome_grade_import": "passed"
+    },
+    "fresh_web_acceptance": {
+      "chrome_login_and_grade_passed": 6,
+      "nas_archive_and_bundle": "passed",
+      "browser_same_tab": "passed"
+    },
+    "production_deployment": "not performed"
+  },
+  "prior_release_baseline": {
+    "isolated_backup_restore": {
+      "passed": true,
+      "receipts": 1,
+      "grade": 77,
+      "file_sha256_matches": true,
+      "foreign_key_errors": 0
+    },
+    "test_evidence": {
+      "module_boundary": "passed",
+      "server": {
+        "executed": 173,
+        "passed": 173
+      },
+      "frontend": {
+        "executed": 188,
+        "passed": 188,
+        "failed": 0
+      },
+      "release_tools": {
+        "executed": 14,
+        "passed": 14
+      }
+    }
+  }
+}

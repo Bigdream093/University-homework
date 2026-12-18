@@ -18,6 +18,7 @@ test('提交页：409冲突不自动重发，保留答案并提供刷新入口',
     },
   })
   await input(nodes(view.root, 'el-input')[0], '保留的答案')
+  await input(nodes(view.root, 'FileDropZone')[0], new File(['ok'], 'work.txt'))
   await click(button(view, '确认提交'))
   assert.equal(view.calls.length, 1)
   assert.ok(

@@ -1,6 +1,6 @@
 import { assert, call, db, fixture, test } from '../../_shared/test/_support/unified-workflows.js'
 
-test('通知版本阅读、撤回后学生不可见，以及重新发布的独立阅读记录', async () => {
+test('[core-03] 通知版本阅读、撤回后学生不可见，以及重新发布的独立阅读记录', async () => {
   const { c } = await fixture(),
     n = await call(
       'teacher',
@@ -27,6 +27,12 @@ test('通知版本阅读、撤回后学生不可见，以及重新发布的独�
   )
   await call('alice', 'post', '/notices/' + n.id + '/read', { revision: 1 })
   assert.equal((await call('alice', 'get', '/courses/' + c.id + '/notices'))[0].is_updated, true)
+  await call('alice', 'post', '/notices/' + n.id + '/read', { revision: 2 })
+  assert.equal((await call('alice', 'get', '/courses/' + c.id + '/notices'))[0].is_updated, false)
+  assert.equal(
+    (await call('alice', 'get', '/my/courses')).find((x) => x.id === c.id).unread_notice_count,
+    0,
+  )
   await call('teacher', 'put', '/notices/' + n.id, { status: 'draft' }, 400)
   await call(
     'teacher',

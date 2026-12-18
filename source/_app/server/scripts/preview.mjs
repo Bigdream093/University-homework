@@ -24,7 +24,7 @@ const course = db
   .run(teacher).lastInsertRowid
 db.prepare('INSERT INTO course_students(course_id,student_id) VALUES(?,?)').run(course, student)
 db.prepare(
-  "INSERT INTO assignments(course_id,title,description,type,deadline,status,allow_resubmit_count) VALUES(?,'在线作业验收','填写任意测试答案，验收提交回执和延期入口','online','2099-01-01 00:00:00','published',-1)",
+  "INSERT INTO assignments(course_id,title,description,type,deadline,status,allow_resubmit_count) VALUES(?,'文件作业验收','上传测试文件，验收提交回执和延期入口','document','2099-01-01 00:00:00','published',-1)",
 ).run(course)
 const server = app.listen(config.port, '127.0.0.1', () =>
   console.log(`Isolated preview ready: http://localhost:${config.port}/`),

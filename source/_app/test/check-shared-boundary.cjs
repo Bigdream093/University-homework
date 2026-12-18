@@ -13,6 +13,7 @@ const violations = []
 
 // Summary reuses the grading workspace and display contract. Grading reuses summary statistics.
 const existingModuleImports = {
+  '007-summary/server/gradeImport.js': '006-grading/server/gradingService.js',
   '007-summary/web/behaviors/useCourseSummary.js': '006-grading/web/contracts.js',
   '007-summary/web/components/CourseGradeTable.vue':
     '006-grading/web/components/SubmissionThumbnail.vue',

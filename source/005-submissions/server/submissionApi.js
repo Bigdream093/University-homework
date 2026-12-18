@@ -28,7 +28,10 @@ import {
   answerInput,
   requiredAnswerValues,
 } from '../../_shared/server/shared/business/submissions/requiredAnswers.js'
-import { checkSubmission } from '../../_shared/server/shared/files/upload/uploadSessions.js'
+import {
+  checkSubmission,
+  getSubmissionSessionOutcome,
+} from '../../_shared/server/shared/files/upload/uploadSessions.js'
 
 const router = Router()
 export const submissionUploadRoutes = Router()
@@ -64,7 +67,11 @@ router.get('/assignments/:id/student-page', auth, studentOnly, (req, res) => {
 router.get('/assignments/:id/my-submission', auth, studentOnly, (req, res) => {
   const assignment = assignmentAccess(req.params.id, req.user),
     subject = subjectFor(assignment, req.user)
-  const row = currentSubmission(assignment, subject, req.user.id)
+  const summary = req.query.summary === '1'
+  const row = currentSubmission(assignment, subject, req.user.id, summary)
+  if (summary) {
+    return res.json({ submit_count: row?.submit_count ?? 0, status: row?.status ?? null })
+  }
   res.json(
     row
       ? {
@@ -111,6 +118,7 @@ submissionUploadRoutes.post(
     })
     if (assignment.status !== 'published') fail(400, '作业已关闭')
     subjectFor(assignment, req.user, { submit: true })
+    req.initialSubmissionMode = assignment.submission_mode
     req.uploadLimit = (assignment.max_file_mb ?? DEFAULT_ASSIGNMENT_FILE_MAX_MB) * 1024 * 1024
     req.allowedExtensions = assignment.allowed_extensions
       ? String(assignment.allowed_extensions).split(',')
@@ -132,6 +140,7 @@ submissionUploadRoutes.post(
             previewFiles: req.stagedPreviews,
             content: req.body.content,
             answerQuestion: req.body.answer_question,
+            expectedMode: req.body.submission_mode ?? req.initialSubmissionMode,
             baseVersion: req.body.base_version,
           }),
         ),
@@ -144,6 +153,12 @@ submissionUploadRoutes.post(
     }
   },
 )
+router.get('/assignments/:id/submission-outcome/:sessionId', auth, studentOnly, (req, res) => {
+  const assignment = assignmentAccess(req.params.id, req.user)
+  res.set('Cache-Control', 'no-store')
+  res.json(getSubmissionSessionOutcome(assignment.id, req.user, req.params.sessionId))
+})
+
 router.get('/assignments/:id/upload-status/:key', auth, studentOnly, (req, res) => {
   const assignment = assignmentAccess(req.params.id, req.user)
   res.json(getOperationStatus(req.user.id, 'submission', assignment.id, req.params.key))

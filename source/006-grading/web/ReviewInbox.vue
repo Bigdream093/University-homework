@@ -78,7 +78,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="data-page">
     <div class="page-head">
       <div>
         <el-button text @click="router.push('/teacher/courses')">← 返回课程</el-button>
@@ -90,8 +90,13 @@ onMounted(load)
     <LoadErrorRetry v-if="loadError" :message="loadError" @retry="load" />
     <div class="panel" v-loading="loading">
       <el-table :data="rows" stripe border>
-        <el-table-column prop="course_name" label="课程" min-width="150" />
-        <el-table-column prop="assignment_title" label="作业" min-width="180" />
+        <el-table-column prop="course_name" label="课程" min-width="125" show-overflow-tooltip />
+        <el-table-column
+          prop="assignment_title"
+          label="作业"
+          min-width="150"
+          show-overflow-tooltip
+        />
         <el-table-column label="学生 / 小组" min-width="180">
           <template #default="{ row }">
             <b>{{ row.name }}</b>
@@ -99,13 +104,13 @@ onMounted(load)
             <div v-else-if="row.members" class="hint">{{ row.members }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="提交时间" min-width="175">
+        <el-table-column label="提交时间" min-width="155">
           <template #default="{ row }">
             {{ row.submitted_at || '—' }}
             <span v-if="row.is_late" class="late">迟交</span>
           </template>
         </el-table-column>
-        <el-table-column prop="file_name" label="提交内容" min-width="150">
+        <el-table-column prop="file_name" label="提交内容" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">{{ row.file_name || '在线作答' }}</template>
         </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">

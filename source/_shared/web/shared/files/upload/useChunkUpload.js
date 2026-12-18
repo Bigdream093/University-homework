@@ -72,15 +72,52 @@ export function useChunkUpload() {
     sessionId,
     slot,
     clientReference,
+    lastFallback = null,
     paused = false,
     runId = 0,
     delegated = false
+  const canRestart = ref(false)
   const canPause = computed(
     () => busy.value && !delegated && ['preparing', 'uploading'].includes(phase.value),
   )
   const canCancel = computed(
     () =>
       !['idle', 'saving', 'uncertain', 'succeeded', 'conflict', 'cancelled'].includes(phase.value),
+  )
+  const estimate = ref('')
+  let samples = []
+  watch(
+    [phase, loaded, total],
+    ([stage, n, size], [previous]) => {
+      const now = Date.now()
+      if (stage !== 'uploading' || stage !== previous || n < samples.at(-1)?.n) {
+        samples = []
+        estimate.value = ''
+      }
+      if (stage !== 'uploading' || !size || n >= size) {
+        estimate.value = ''
+        return
+      }
+      samples.push({ now, n })
+      while (samples.length > 2 && now - samples[1].now > 6000) samples.shift()
+      const elapsed = now - samples[0].now
+      if (elapsed < 500) return
+      const rate = ((n - samples[0].n) * 1000) / elapsed
+      if (!rate) {
+        estimate.value = ''
+        return
+      }
+      const seconds = Math.ceil((size - n) / rate)
+      const speed =
+        rate >= 1048576 ? (rate / 1048576).toFixed(1) + ' MB/s' : Math.ceil(rate / 1024) + ' KB/s'
+      estimate.value =
+        speed +
+        ' · 预计剩余 ' +
+        (seconds >= 60 ? Math.floor(seconds / 60) + ' 分 ' : '') +
+        (seconds % 60) +
+        ' 秒'
+    },
+    { flush: 'sync' },
   )
   for (const key of ['busy', 'phase', 'percent', 'state', 'pending', 'loaded', 'total'])
     watch(
@@ -92,6 +129,7 @@ export function useChunkUpload() {
     )
 
   async function start({
+    restart = false,
     kind,
     target,
     metadata = {},
@@ -100,11 +138,20 @@ export function useChunkUpload() {
     fallback: fallbackConfig,
     clientReference: requestedReference,
     onRequestId,
+    onSaving,
+    resumeSession,
   }) {
+    if (restart && !canRestart.value) throw new Error('当前无法重新上传')
+    canRestart.value = false
     if (busy.value) throw new Error('当前上传尚未结束')
     const entries = files.filter((item) => item.file),
       bytes = entries.reduce((sum, item) => sum + item.file.size, 0)
+    lastFallback = null
     if (!entries.length) {
+      lastFallback = {
+        url: fallbackConfig?.url,
+        reference: requestedReference,
+      }
       delegated = true
       try {
         return await fallbackUpload.run({
@@ -124,13 +171,32 @@ export function useChunkUpload() {
       modified: item.file.lastModified,
     }))
     slot = `chunk-upload:${readSession()?.user?.id}:${kind}:${JSON.stringify(target)}`
-    const signature = intentSignature({ kind, target, baseVersion, metadata, files: identity })
+    const signature = intentSignature({
+      kind,
+      target,
+      baseVersion,
+      metadata,
+      files: identity,
+    })
     let saved
     try {
       saved = JSON.parse(readState(slot) || 'null')
     } catch {}
+    if (resumeSession) {
+      if (restart || resumeSession.signature !== signature) {
+        const error = new Error('请重新选择原来的源文件和预览图，并保留原来的答案。')
+        error.code = 'UPLOAD_RESUME_ORIGINAL'
+        throw error
+      }
+      saved = { id: resumeSession.sessionId, signature, reference: resumeSession.reference }
+      writeState(slot, JSON.stringify(saved))
+    }
     const sameIntent = saved?.signature === signature
-    clientReference = requestedReference || (sameIntent ? saved?.reference : null) || newRequestId()
+    clientReference =
+      resumeSession?.reference ||
+      requestedReference ||
+      (sameIntent ? saved?.reference : null) ||
+      newRequestId()
     onRequestId?.(clientReference)
     if (sameIntent && !saved.reference)
       writeState(slot, JSON.stringify({ ...saved, reference: clientReference }))
@@ -146,12 +212,15 @@ export function useChunkUpload() {
     percent.value = 0
     const stopIfRequested = () => {
       if (currentRun !== runId)
-        throw Object.assign(new Error('上传已取消'), { code: 'UPLOAD_CANCELLED' })
+        throw Object.assign(new Error('上传已取消'), {
+          code: 'UPLOAD_CANCELLED',
+        })
       if (paused) throw Object.assign(new Error('上传已暂停'), { code: 'UPLOAD_PAUSED' })
     }
-    const readSessionStatus = async () =>
+    const readSessionStatus = async (signal) =>
       (
         await api.get(`/upload-sessions/${sessionId}`, {
+          signal,
           headers: { 'X-Client-Reference': clientReference },
         })
       ).data
@@ -189,7 +258,10 @@ export function useChunkUpload() {
           session = await readSessionStatus()
           if (session.state !== 'uploading') sessionId = null
           stopIfRequested()
-          if (resumeDecision(session) === 'rebuild') {
+          if (restart && session.state === 'uploading') {
+            sessionId = null
+            session = null
+          } else if (resumeDecision(session) === 'rebuild') {
             if (session.state === 'cancelled')
               restartMessage = '上次上传已取消，正在重新创建上传会话'
             clearState(slot)
@@ -201,6 +273,11 @@ export function useChunkUpload() {
           stopIfRequested()
           clearState(slot)
         }
+      }
+      if (!session && resumeSession) {
+        const error = new Error('原上传会话状态已改变，请先查询提交结果。')
+        error.code = 'UPLOAD_CHECK_ORIGINAL'
+        throw error
       }
       if (!session) {
         state.value = restartMessage || '正在创建上传会话'
@@ -226,7 +303,14 @@ export function useChunkUpload() {
         ).data
         sessionId = session.id
         if (currentRun !== runId) stopIfRequested()
-        writeState(slot, JSON.stringify({ id: session.id, signature, reference: clientReference }))
+        writeState(
+          slot,
+          JSON.stringify({
+            id: session.id,
+            signature,
+            reference: clientReference,
+          }),
+        )
       }
       stopIfRequested()
       const decision = resumeDecision(session)
@@ -251,12 +335,21 @@ export function useChunkUpload() {
             digest = await hashChunk(chunk)
           stopIfRequested()
           let done = false,
-            lastError
-          for (let attempt = 0; attempt < 3 && !done; attempt += 1) {
+            busySince,
+            busyCount = 0,
+            failures = 0
+          while (!done) {
+            let timer
             stopIfRequested()
             try {
               const requestController = new AbortController()
               controller = requestController
+              let sent = 0
+              const watchProgress = (ms) => {
+                clearTimeout(timer)
+                timer = setTimeout(() => requestController.abort(), ms)
+              }
+              watchProgress(90_000)
               phase.value = 'uploading'
               state.value = `正在上传 ${entry.file.name}`
               const committed = remote.reduce((sum, item) => sum + item.uploaded_bytes, 0)
@@ -274,6 +367,10 @@ export function useChunkUpload() {
                   },
                   onUploadProgress: (event) => {
                     if (currentRun !== runId || paused || controller !== requestController) return
+                    if (event.loaded > sent) {
+                      sent = event.loaded
+                      watchProgress(sent >= chunk.size ? 120_000 : 90_000)
+                    }
                     loaded.value = Math.min(bytes, committed + event.loaded)
                     percent.value = Math.round((loaded.value / bytes) * 100)
                   },
@@ -285,52 +382,91 @@ export function useChunkUpload() {
               done = true
             } catch (error) {
               stopIfRequested()
-              lastError = error
-              if (error.response?.status === 409) {
-                session = await readSessionStatus()
+              clearTimeout(timer)
+              const status = error.response?.status
+              const code = error.response?.data?.code
+              if (
+                isSubmissionConflict(error) ||
+                status === 507 ||
+                (status && status < 500 && ![408, 409].includes(status))
+              )
+                throw error
+              const locked =
+                status === 409 &&
+                (code === 'UPLOAD_CHUNK_BUSY' ||
+                  error.response?.data?.message === '该分片正在写入，请稍后重试')
+              state.value = locked
+                ? '服务器正在写入上一分片，正在等待恢复'
+                : '正在确认服务器已保存的进度'
+              let latest
+              try {
+                controller = new AbortController()
+                latest = await readSessionStatus(controller.signal)
+              } catch (queryError) {
                 stopIfRequested()
-                const decision = resumeDecision(session)
-                if (decision !== 'reuse') return settleSession(session, decision)
+                const queryStatus = queryError.response?.status
+                if (queryStatus && queryStatus < 500 && queryStatus !== 408) throw queryError
+              }
+              stopIfRequested()
+              if (latest) {
+                const decision = resumeDecision(latest)
+                if (decision !== 'reuse') return settleSession(latest, decision)
                 for (const remoteFile of remote) {
-                  const fresh = session.files.find((item) => item.id === remoteFile.id)
+                  const fresh = latest.files.find((item) => item.id === remoteFile.id)
                   if (fresh) Object.assign(remoteFile, fresh)
                 }
-                if (file.uploaded_bytes !== start) {
-                  if (++offsetChanges > 3) {
-                    phase.value = 'paused'
-                    state.value = `上传位置多次变化，已保留进度，请从 ${file.uploaded_bytes} 继续`
-                    throw new Error(state.value, { cause: error })
-                  }
-                  state.value = `上传位置已变化，请从 ${file.uploaded_bytes} 继续`
+              }
+              loaded.value = remote.reduce((sum, item) => sum + item.uploaded_bytes, 0)
+              percent.value = Math.round((loaded.value / bytes) * 100)
+              if (file.uploaded_bytes !== start) {
+                if (file.uploaded_bytes === end) offsetChanges = 0
+                else offsetChanges++
+                if (offsetChanges <= 3) {
                   done = true
                   break
                 }
               }
-              if (
-                error.response?.status &&
-                error.response.status < 500 &&
-                error.response.status !== 409
-              )
-                throw error
-              if (!done && attempt < 2) {
-                state.value =
-                  error.response?.status === 409
-                    ? '服务器正在处理分片，正在重试'
-                    : '网络波动，正在重试'
-                await wait(2 ** attempt * 1000 + Math.random() * 500)
-                stopIfRequested()
+              let delay
+              if (locked) {
+                busySince ??= Date.now()
+                delay = Math.min(
+                  [2000, 4000, 8000, 12000][busyCount++] ?? 15000,
+                  90000 - (Date.now() - busySince),
+                )
+              } else {
+                delay = failures < 5 ? 1000 * 2 ** failures++ + Math.random() * 500 : 0
               }
+              if (delay <= 0 || offsetChanges > 3) {
+                phase.value = 'paused'
+                canRestart.value = true
+                state.value =
+                  (locked
+                    ? '服务器仍在写入文件'
+                    : status === 409
+                      ? '上传位置多次变化'
+                      : '上传中断') + '，已保留进度。请继续上传，或重新上传全部文件。'
+                throw Object.assign(new Error(state.value, { cause: error }), {
+                  code: 'UPLOAD_RECOVERY_PAUSED',
+                })
+              }
+              state.value = locked
+                ? '服务器正在写入上一分片，稍后自动继续'
+                : '上传中断，已保留进度，正在自动恢复'
+              const wake = () => controller?.abort()
+              if (!locked) globalThis.addEventListener?.('online', wake)
+              await new Promise((resolve) => {
+                timer = setTimeout(resolve, delay)
+                controller = new AbortController()
+                controller.signal.addEventListener('abort', () => resolve(), {
+                  once: true,
+                })
+              })
+              if (!locked) globalThis.removeEventListener?.('online', wake)
+              stopIfRequested()
             } finally {
+              clearTimeout(timer)
               controller = null
             }
-          }
-          if (!done) {
-            phase.value = 'paused'
-            state.value =
-              lastError.response?.status === 409
-                ? '分片暂不可写入，已保留上传进度'
-                : '网络不稳定，已保留上传进度'
-            throw lastError
           }
           loaded.value = remote.reduce((sum, item) => sum + item.uploaded_bytes, 0)
           percent.value = Math.round((loaded.value / bytes) * 100)
@@ -339,13 +475,14 @@ export function useChunkUpload() {
       phase.value = 'saving'
       state.value = '正在校验并保存'
       stopIfRequested()
+      onSaving?.({ sessionId, reference: clientReference, signature })
       let result
       try {
         result = (
           await api.post(
             `/upload-sessions/${sessionId}/complete`,
             { metadata },
-            { timeout: 0, headers: { 'X-Client-Reference': clientReference } },
+            { timeout: 120_000, headers: { 'X-Client-Reference': clientReference } },
           )
         ).data
       } catch (error) {
@@ -415,6 +552,71 @@ export function useChunkUpload() {
     }
   }
 
+  async function queryResult({ assignmentId, reference, sessionId: exactSessionId }) {
+    if (busy.value) return { state: 'processing' }
+    if (exactSessionId) {
+      const { data } = await api.get(
+        `/assignments/${assignmentId}/submission-outcome/${encodeURIComponent(exactSessionId)}`,
+        { timeout: 10000, headers: { 'X-Client-Reference': reference } },
+      )
+      if (['succeeded', 'failed', 'cancelled'].includes(data.state)) {
+        const ownSlot = `chunk-upload:${readSession()?.user?.id}:submission:${JSON.stringify({ assignment_id: Number(assignmentId) })}`
+        try {
+          if (JSON.parse(readState(ownSlot) || 'null')?.id === exactSessionId) clearState(ownSlot)
+        } catch {
+          // An unreadable resume cache does not invalidate the server result.
+        }
+      }
+      return data
+    }
+    const target = { assignment_id: Number(assignmentId) }
+    const savedSlot = `chunk-upload:${readSession()?.user?.id}:submission:${JSON.stringify(target)}`
+    let saved
+    try {
+      saved = JSON.parse(readState(savedSlot) || 'null')
+    } catch {
+      return { state: 'unknown' }
+    }
+    if (saved?.id && saved.reference === reference) {
+      const { data } = await api.get(`/upload-sessions/${saved.id}`, {
+        headers: { 'X-Client-Reference': reference },
+      })
+      if (data.state === 'succeeded') {
+        const result = JSON.parse(data.result_json)
+        if (!result?.id) return { state: 'unknown' }
+        clearState(savedSlot)
+        pending.value = false
+        phase.value = 'succeeded'
+        percent.value = 100
+        state.value = '已保存'
+        return { state: 'succeeded', result }
+      }
+      if (data.state === 'completing') return { state: 'processing' }
+      if (['failed', 'cancelled', 'uploading'].includes(data.state)) return data
+      return { state: 'unknown' }
+    }
+    const fallbackPath = `/assignments/${assignmentId}/submit`
+    if (lastFallback?.url !== fallbackPath || lastFallback?.reference !== reference)
+      return { state: 'unknown' }
+    const fallback = JSON.parse(
+      readState(`upload:${readSession()?.user?.id}:${fallbackPath}`) || 'null',
+    )
+    const key = fallback?.key
+    if (!key) return { state: 'unknown' }
+    const { data } = await api.get(`/assignments/${assignmentId}/upload-status/${key}`, {
+      headers: { 'X-Client-Reference': reference },
+    })
+    return data
+  }
+
+  function resetDisplay() {
+    if (busy.value) return
+    state.value = ''
+    phase.value = 'idle'
+    canRestart.value = false
+    pending.value = false
+  }
+
   function pause() {
     if (!canPause.value) return
     paused = true
@@ -423,6 +625,7 @@ export function useChunkUpload() {
   async function cancel() {
     if (!canCancel.value) return
     if (delegated) return fallbackUpload.cancel()
+    canRestart.value = false
     runId += 1
     controller?.abort()
     let saved
@@ -448,10 +651,14 @@ export function useChunkUpload() {
     phase,
     canPause,
     canCancel,
+    canRestart,
+    resetDisplay,
+    queryResult,
     percent,
     state,
     pending,
     loaded,
+    estimate,
     total,
     start,
     pause,

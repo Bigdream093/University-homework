@@ -8,13 +8,29 @@ import {
   test,
 } from '../../_shared/test/_support/business-interactions.js'
 
+test('待定总成绩导出前可取消或继续', async () => {
+  let calls = 0
+  const view = await summary({
+    pending: true,
+    confirm: async () => {
+      if (++calls === 1) throw Error('cancel')
+    },
+  })
+  await click(button(view, '导出成绩表'))
+  assert.equal(calls, 1)
+  assert.equal(view.downloads.length, 0)
+  await click(button(view, '导出成绩表'))
+  assert.equal(calls, 2)
+  assert.equal(view.downloads.length, 1)
+})
+
 test('汇总页：权重不匹配禁止保存，平均分配后导出先保存再下载', async () => {
   const view = await summary()
   await input(nodes(view.root, 'el-input-number')[0], 50)
   assert.equal(button(view, '保存设置').props.disabled, true)
   await click(button(view, '占比设置'))
   await click(button(view, '平均分配'))
-  await click(button(view, '完成'))
+  await click(button(view, '返回核对'))
   assert.equal(button(view, '保存设置').props.disabled, false)
   await click(button(view, '导出成绩表'))
   assert.deepEqual(
@@ -70,7 +86,7 @@ test('汇总页：保存请求进行中恢复原占比，仍保留为待保存�
   await input(nodes(view.root, 'el-input-number')[0], 50)
   await click(button(view, '占比设置'))
   await click(button(view, '平均分配'))
-  await click(button(view, '完成'))
+  await click(button(view, '返回核对'))
   const saving = click(button(view, '保存设置'))
   try {
     const submitted = await enteredSave.promise
@@ -79,7 +95,7 @@ test('汇总页：保存请求进行中恢复原占比，仍保留为待保存�
     await input(nodes(view.root, 'el-input-number')[0], 40)
     await click(button(view, '占比设置'))
     await click(button(view, '平均分配'))
-    await click(button(view, '完成'))
+    await click(button(view, '返回核对'))
   } finally {
     finishSave.resolve()
     await saving

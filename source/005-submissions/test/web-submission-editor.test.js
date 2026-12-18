@@ -19,6 +19,7 @@ test('提交页：文件后缀、大小与必需预览图控制提交按钮', as
   const view = await student({
     a: {
       type: 'document',
+      required_answer: null,
       max_file_mb: 10,
       allowed_extensions: 'dwg',
       require_preview_image: 1,
@@ -33,7 +34,7 @@ test('提交页：文件后缀、大小与必需预览图控制提交按钮', as
     name: 'large.dwg',
     size: 10 * 1024 * 1024 + 1,
   })
-  assert.match(view.messages.at(-1).text, /不超过 10M/)
+  assert.match(view.messages.at(-1).text, /不超过 10 MB/)
   const source = new File(['drawing'], 'design.dwg'),
     preview = new File(['png'], 'preview.png')
   await input(nodes(view.root, 'FileDropZone')[0], source)
@@ -50,6 +51,7 @@ test('提交页：文件后缀、大小与必需预览图控制提交按钮', as
   assert.deepEqual(view.calls[0].fallback.fields, {
     content: '',
     answer_question: '',
+    submission_mode: 'overwrite',
     base_version: 0,
   })
   assert.equal(view.calls[0].fallback.file.name, 'design.dwg')
@@ -77,6 +79,7 @@ test('提交页：题目规范显示在答案框占位提示中，全部题目�
   assert.equal(fields[1].props.placeholder, '写明问题和解决方法。')
   assert.equal(fields[1].props.maxlength, 5000)
   assert.equal(button(view, '确认提交').props.disabled, true)
+  await input(nodes(view.root, 'FileDropZone')[0], new File(['ok'], 'work.txt'))
   await input(fields[0], '2.5小时')
   assert.equal(button(view, '确认提交').props.disabled, true)
   await input(fields[1], '困难：配色。解决：比较三种方案。')

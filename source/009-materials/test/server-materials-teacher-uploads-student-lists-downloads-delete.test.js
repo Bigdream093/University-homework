@@ -14,7 +14,7 @@ import {
   test,
 } from './notices-materials-test-fixtures.js'
 
-test('materials: teacher uploads, student lists and downloads, delete removes file', async () => {
+test('[core-04] materials: teacher uploads, student lists and downloads, delete removes file', async () => {
   const teacherToken = await login('teacher')
   const courseId = await makeCourse(teacherToken)
   await requestAs(teacherToken, 'post', `/api/courses/${courseId}/students`).send({
@@ -78,8 +78,20 @@ test('materials: teacher uploads, student lists and downloads, delete removes fi
   const invalidTicket = await request(app).get('/api/download-files/not-a-ticket')
   assert.equal(invalidTicket.status, 401)
 
-  const outsider = await requestAs(teacherToken, 'get', `/api/courses/${courseId}/materials`)
-  assert.equal(outsider.status, 200)
+  const ownCourseId = await makeCourse(teacherToken, '独立准备非成员账号')
+  await requestAs(teacherToken, 'post', `/api/courses/${ownCourseId}/students`)
+    .send({ username: 'material-outsider', name: '资料非成员' })
+    .expect(201)
+  const outsiderToken = await login('material-outsider')
+  const teacherDownload = await getBinary(`/api/materials/${materialId}/file`, teacherToken)
+  assert.equal(teacherDownload.status, 200)
+  assert.equal(teacherDownload.body.toString(), '讲义内容')
+  await requestAs(teacherToken, 'get', `/api/courses/${courseId}/materials`).expect(200)
+  await requestAs(outsiderToken, 'get', `/api/courses/${courseId}/materials`).expect(403)
+  await requestAs(outsiderToken, 'get', `/api/materials/${materialId}/file`).expect(403)
+  await requestAs(outsiderToken, 'post', '/api/downloads/ticket')
+    .send({ kind: 'material', id: materialId })
+    .expect(403)
 
   const del = await requestAs(teacherToken, 'delete', `/api/materials/${materialId}`)
   assert.equal(del.status, 200)

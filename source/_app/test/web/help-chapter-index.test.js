@@ -21,22 +21,7 @@ test('help loads each role’s login note and handbook in order', async () => {
       'chapter-student-material',
     ],
   )
-  assert.match(student[3].body, /成功提示和回执/)
-  const teacher = await loadHelpChapters({ role: 'teacher' })
-  assert.deepEqual(
-    teacher.map((chapter) => chapter.id),
-    [
-      'chapter-teacher-account',
-      'chapter-teacher-course',
-      'chapter-teacher-group',
-      'chapter-teacher-assignment',
-      'chapter-teacher-grading',
-      'chapter-teacher-summary',
-      'chapter-teacher-notice',
-      'chapter-teacher-material',
-      'chapter-maintenance',
-    ],
-  )
-  assert.equal(teacher.at(-1).title, '更新与部署')
-  assert.match(teacher[4].body, /延期申请/)
+  assert.match(student[3].body, /提交成功/)
+  assert.match(student[3].body, /回执编号/)
+  assert.deepEqual(await loadHelpChapters({ role: 'teacher' }), [])
 })

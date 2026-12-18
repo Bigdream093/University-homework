@@ -1,5 +1,4 @@
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { config, tauriRoot, desktopRoot, themePath, updateBase } = require('./desktop-release-config.cjs')
@@ -23,8 +22,11 @@ function buildPlan(args, env) {
 }
 
 function buildOverride(plan, localPages) {
+  // Tauri parses a Windows drive prefix as a URL scheme, breaking setup.html.
+  const relative = path.isAbsolute(localPages) ? path.relative(tauriRoot, localPages) : localPages
+  if (path.win32.isAbsolute(relative)) throw new Error('本地页面必须使用相对路径')
   return {
-    build: { frontendDist: localPages },
+    build: { frontendDist: relative.split(path.sep).join('/') },
     bundle: { createUpdaterArtifacts: plan.mode === 'signed' },
     plugins: { updater: { endpoints: plan.endpoint ? [plan.endpoint] : [] } },
   }
@@ -43,7 +45,8 @@ function buildWindows(args) {
 
   const cargoTarget = path.join(tauriRoot, 'target', plan.mode)
   const bundleDir = path.join(cargoTarget, target, 'release', 'bundle', 'nsis')
-  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-tauri-'))
+  fs.mkdirSync(cargoTarget, { recursive: true })
+  const temporary = fs.mkdtempSync(path.join(cargoTarget, 'course-assistant-tauri-'))
   try {
     const localPages = path.join(temporary, 'local-pages')
     fs.cpSync(path.join(tauriRoot, 'local-pages'), localPages, { recursive: true })

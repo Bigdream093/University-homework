@@ -33,6 +33,7 @@ test('汇总页：从成绩单元打开批改工作区，保存后即时更新�
     id: 10,
     kind: 'individual',
     expected_status: 'graded',
+    expected_grade_version: 3,
     expected_submit_count: 1,
   })
   assert.equal(textOf(nodes(view.root, 'b').find((n) => n.props.class === 'total')), '94.0')

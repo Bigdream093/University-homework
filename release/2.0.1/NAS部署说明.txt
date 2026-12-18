@@ -1,0 +1,15 @@
+课程助手 2.0.1 NAS 部署说明（候选交付）
+
+本目录不会自动修改 NAS。切换前先备份数据库、附件和原配置，保留旧镜像与 Compose，预备回退。不要让新旧容器同时写同一套数据目录。
+
+离线导入：在 NAS 导入 course-assistant-2.0.1-linux-amd64.tar，或执行 docker load -i course-assistant-2.0.1-linux-amd64.tar。
+核对架构为 linux/amd64、镜像标签为 course-assistant:2.0.1。宿主机与容器默认端口 12345。
+
+联网构建：解压 course-assistant-2.0.1-nas-build.zip，按随包说明构建。优先用本次校验的离线镜像。
+将 .env.example 复制到实际部署目录并填写。原有部署升级继续使用原 JWT_SECRET、DATA_DIR 和 UPLOAD_DIR；不要覆盖现有 .env。
+目录必须事先存在。直连时 TRUST_PROXY_HOPS=0，有受信任代理时按实际代理链配置。业务服务只在受控网络内使用。
+
+先在备份副本上复核 /api/health 的 2.0.1 版本与源指纹，再用测试账号检查课程、作业提交回执、成绩和附件。
+正式切换请另选维护窗口；本目录的验收记录不等于生产数据迁移确认。
+同目录重置教师密码.sh 是可选维护工具，仅在明确需要并确认后运行；升级不应重置任何账号。
+

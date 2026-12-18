@@ -1,4 +1,5 @@
 <script setup>
+import './richText.css'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import api from '../../base/api/apiRequest.js'
 import { renderContent } from './richText.js'
@@ -8,6 +9,8 @@ const props = defineProps({
   format: { type: String, default: 'html' },
 })
 const root = ref(null)
+const revision = ref(0)
+const failed = ref(false)
 const html = computed(() => renderContent(props.content, props.format))
 const imagePreviewOpen = ref(false)
 const imagePreviewSrc = ref('')
@@ -34,10 +37,11 @@ function previewImage(event) {
   imagePreviewOpen.value = true
 }
 watch(
-  html,
+  [html, revision],
   async () => {
     const current = ++generation
     clear()
+    failed.value = false
     controller = new AbortController()
     const signal = controller.signal
     await nextTick()
@@ -62,8 +66,10 @@ watch(
             urls.add(url)
             for (const image of targets) image.src = url
           } catch {
-            for (const image of targets)
-              image.replaceWith(document.createTextNode('[图片加载失败]'))
+            if (!signal.aborted) {
+              failed.value = true
+              for (const image of targets) image.alt = '图片加载失败'
+            }
           }
         }
       }),
@@ -81,11 +87,12 @@ onBeforeUnmount(() => {
   <div
     ref="root"
     class="rich-text-content"
-    :class="{ plain: format !== 'html' }"
+    :class="{ plain: format !== 'html', 'rich-document': format === 'html' }"
     @click="previewImage"
     @keydown="previewImage"
     v-html="html"
   ></div>
+  <el-button v-if="failed" @click="revision++">重新加载图片</el-button>
   <el-dialog v-model="imagePreviewOpen" title="图片预览" width="min(1100px, 94vw)" append-to-body>
     <img class="rich-text-image-preview" :src="imagePreviewSrc" :alt="imagePreviewAlt" />
   </el-dialog>
@@ -94,17 +101,18 @@ onBeforeUnmount(() => {
 <style scoped>
 .rich-text-content {
   min-width: 0;
-  line-height: 1.8;
+  overflow-x: auto;
   overflow-wrap: anywhere;
 }
 .rich-text-content.plain {
   white-space: pre-wrap;
+  line-height: 1.8;
 }
 .rich-text-content :deep(img) {
   display: block;
   max-width: 100%;
   height: auto;
-  margin: 12px 0;
+
   border-radius: 6px;
   cursor: zoom-in;
 }
@@ -118,43 +126,5 @@ onBeforeUnmount(() => {
   max-height: 78vh;
   margin: 0 auto;
   object-fit: contain;
-}
-.rich-text-content :deep(pre) {
-  padding: 14px;
-  overflow-x: auto;
-  background: var(--color-surface-subtle);
-  border-radius: 6px;
-  white-space: pre;
-}
-.rich-text-content :deep(.tableWrapper),
-.rich-text-content {
-  overflow-x: auto;
-}
-.rich-text-content :deep(table) {
-  border-collapse: collapse;
-  table-layout: fixed;
-  width: max-content;
-  min-width: 100%;
-}
-.rich-text-content :deep(th),
-.rich-text-content :deep(td) {
-  min-width: 64px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  vertical-align: top;
-}
-.rich-text-content :deep(blockquote) {
-  margin-left: 0;
-  padding-left: 14px;
-  border-left: 4px solid var(--color-border);
-  color: var(--color-text-secondary);
-}
-.rich-text-content :deep(a) {
-  color: var(--color-primary);
-  text-decoration: underline;
-}
-.rich-text-content :deep(ul),
-.rich-text-content :deep(ol) {
-  padding-left: 24px;
 }
 </style>

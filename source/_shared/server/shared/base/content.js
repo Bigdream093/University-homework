@@ -35,7 +35,7 @@ const options = {
   ],
   allowedAttributes: {
     a: ['href', 'target', 'rel'],
-    img: ['src', 'alt', 'title'],
+    img: ['src', 'alt', 'title', 'width', 'align'],
     '*': ['style'],
     td: ['colspan', 'rowspan', 'colwidth', 'style'],
     th: ['colspan', 'rowspan', 'colwidth', 'style'],
@@ -47,6 +47,10 @@ const options = {
     '*': {
       color: [/^#[0-9a-f]{3,8}$/i, /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/i],
       'background-color': [/^#[0-9a-f]{3,8}$/i, /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/i],
+      'font-family': [/^(微软雅黑|宋体|黑体|楷体|仿宋)$/],
+      'font-size': [/^(12|14|16|18|20|24|28|32)px$/],
+      'line-height': [/^(1|1\.5|1\.75|2)$/],
+      'text-indent': [/^2em$/],
       'text-align': [/^(left|center|right|justify)$/],
     },
     col: { width: [/^\d{1,4}px$/] },
@@ -60,8 +64,13 @@ const options = {
     }),
     img: (_tag, attrs) => {
       const src = attrs.src || ''
+      const width = /^([1-9]\d?|100)%$/.test(attrs.width) ? attrs.width : undefined
+      const align = ['left', 'center', 'right'].includes(attrs.align) ? attrs.align : undefined
       return editorImagePattern.test(src) || /^https:\/\//i.test(src)
-        ? { tagName: 'img', attribs: { src, alt: attrs.alt || '图片', title: attrs.title || '' } }
+        ? {
+            tagName: 'img',
+            attribs: { src, width, align, alt: attrs.alt || '图片', title: attrs.title || '' },
+          }
         : { tagName: 'span', text: '[图片不可用]' }
     },
   },
@@ -101,7 +110,8 @@ export function richTextValue(
 ) {
   const content = alreadySanitized ? String(value || '').trim() : sanitizeRichText(value)
   if (content.length > max) throw httpError(400, `${label}不能超过${max}个字符`)
-  if (required && !richTextSummary(content, 1, true)) throw httpError(400, `${label}不能为空`)
+  if (required && !richTextSummary(content, 1, true) && !/<img\b/i.test(content))
+    throw httpError(400, `${label}不能为空`)
   return content
 }
 

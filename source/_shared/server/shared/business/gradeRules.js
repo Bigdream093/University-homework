@@ -71,7 +71,7 @@ export function computeRawScores(cells, assignments, config, weightsMatch = true
   }
 }
 
-function gradedScore(cell, total) {
+export function gradedScore(cell, total) {
   if (!cell || cell.not_assigned || cell.status !== 'graded') return null
   const score = parseGradeScore(cell.score, total)
   return score === null ? null : normalize(score, total)

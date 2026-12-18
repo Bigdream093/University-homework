@@ -21,8 +21,13 @@ test('F11 snapshot required, group permission, member reads, version conflict, p
     { username: 'cara', name: 'cara同学' },
     201,
   )
-  const empty = await assignment(c, { work_mode: 'group', status: 'draft' })
-  await call('teacher', 'post', '/assignments/' + empty.id + '/publish', {}, 400)
+  await call(
+    'teacher',
+    'post',
+    '/courses/' + c.id + '/assignments',
+    { title: '名单不全', assignment_summary: '名单不全', work_mode: 'group' },
+    409,
+  )
   const denied = await submit('bob', a, 'group-denied-key')
   assert.equal(denied.status, 403)
   const first = await submit('alice', a, 'group-success-key')
@@ -41,6 +46,9 @@ test('F11 snapshot required, group permission, member reads, version conflict, p
   assert.equal((await call('bob', 'get', member.api_base + '/receipts')).length, 1)
   await call('cara', 'get', member.api_base + '/file', undefined, 403)
   const history = await call('bob', 'get', member.api_base + '/history')
+  assert.equal(history.length, 1)
+  assert.equal(history[0].receipt_no, first.body.receipt_no)
+  assert.ok(history[0].submitted_by_name)
   const download = { kind: 'submission-file', id: member.id, group: true, historyId: history[0].id }
   const ticket = await call('bob', 'post', '/downloads/ticket', download)
   const answer = await request(app).get(ticket.url).expect(200)

@@ -19,6 +19,8 @@ export function useCourseSummary(props, downloadTask) {
   let loadSequence = 0
   let activeCourseId
   const loadError = ref('')
+  const saveError = ref('')
+  const savedNotice = ref(false)
   const { redeemTickets, applyTickets, clearTickets } = useSummaryPreviews(students, assignments)
   async function load() {
     const sequence = ++loadSequence,
@@ -28,18 +30,20 @@ export function useCourseSummary(props, downloadTask) {
     const courseKey = String(courseId ?? '')
     if (courseKey !== activeCourseId) {
       activeCourseId = courseKey
+      saveError.value = ''
+      savedNotice.value = false
       clearTickets()
       assignments.value = []
       students.value = []
       syncSaved()
     }
     loading.value = Boolean(courseId)
-    if (!courseId) return
+    if (!courseId) return false
     try {
       const { data } = await api.get(`/courses/${courseId}/summary`, {
         params: compact ? { view: 'course-grades' } : undefined,
       })
-      if (sequence !== loadSequence || String(props.courseId) !== String(courseId)) return
+      if (sequence !== loadSequence || String(props.courseId) !== String(courseId)) return false
       validateCourseSummary(data)
       const draftSnapshot = dirty.value
         ? {
@@ -53,18 +57,6 @@ export function useCourseSummary(props, downloadTask) {
       assignments.value = data.assignments
       students.value = data.students
       syncSaved(data.config)
-      const previewIds = students.value.flatMap((student) =>
-        Object.values(student.cells).flatMap((cell) =>
-          cell?.previews?.[0]?.id ? [cell.previews[0].id] : [],
-        ),
-      )
-      if (previewIds.length) {
-        const applyCurrentTickets = () => {
-          if (sequence === loadSequence && String(props.courseId) === String(courseId))
-            applyTickets()
-        }
-        redeemTickets(previewIds).then(applyCurrentTickets)
-      }
       if (draftSnapshot) {
         draftSnapshot.weights = Object.fromEntries(
           assignments.value.map((assignment) => [
@@ -75,11 +67,13 @@ export function useCourseSummary(props, downloadTask) {
         Object.assign(draft, draftSnapshot)
       }
       await settings.previewNow()
+      return sequence === loadSequence && String(props.courseId) === String(courseId)
     } catch (error) {
       if (sequence === loadSequence) {
         loadError.value = messageOf(error)
         ElMessage.error(loadError.value)
       }
+      return false
     } finally {
       if (sequence === loadSequence) loading.value = false
     }
@@ -88,6 +82,7 @@ export function useCourseSummary(props, downloadTask) {
   async function saveConfig({ silent = false } = {}) {
     if (!props.courseId || props.readonly || loadError.value || loading.value || saving.value)
       return false
+    saveError.value = ''
     if (!finalAssignment.value) {
       ElMessage.warning('每门课程必须指定一项期末作业')
       return false
@@ -95,7 +90,8 @@ export function useCourseSummary(props, downloadTask) {
     const courseId = props.courseId
     saving.value = true
     try {
-      if (!(await settings.previewNow()) || props.courseId !== courseId) return false
+      const previewed = await settings.previewNow()
+      if (!previewed || props.courseId !== courseId || props.readonly) return false
       if (!weightsMatch.value) {
         ElMessage.warning(
           `平时各项占比之和（${weightSum.value}%）必须等于平时占比（${dailyTarget.value}%）`,
@@ -123,11 +119,18 @@ export function useCourseSummary(props, downloadTask) {
           Number(assignment.id) === Number(submitted.final_assignment_id) ? 1 : 0
       }
       syncSaved(data.config, { keepDraft: true })
-      await load()
-      if (!silent) ElMessage.success('成绩设置已保存')
+      savedNotice.value = true
+      const reloaded = await load()
+      if (props.courseId === courseId) {
+        if (!reloaded && loadError.value) ElMessage.warning('成绩设置已保存，但成绩表刷新失败')
+        else if (!silent) ElMessage.success('成绩设置已保存')
+      }
       return true
     } catch (error) {
-      ElMessage.error(messageOf(error))
+      if (props.courseId === courseId) {
+        saveError.value = messageOf(error)
+        ElMessage.error(saveError.value)
+      }
       return false
     } finally {
       saving.value = false
@@ -173,6 +176,19 @@ export function useCourseSummary(props, downloadTask) {
             : '未保存的成绩设置已保存',
         )
       }
+      const pending = students.value.filter((s) => s.scores?.total_score === null).length
+      if (pending) {
+        try {
+          await ElMessageBox.confirm(
+            `全班还有 ${pending} 人总成绩待定。导出表中的暂算平时成绩将用浅黄色标出。是否继续导出？`,
+            '成绩尚未全部确定',
+            { type: 'warning', confirmButtonText: '继续导出', cancelButtonText: '取消' },
+          )
+        } catch {
+          return
+        }
+        if (props.courseId !== courseId) return
+      }
       await downloadTask.start({
         endpoint: window.mohenDesktop?.supportsCourseSummaryDownload
           ? `/api/courses/${courseId}/summary/export`
@@ -186,10 +202,23 @@ export function useCourseSummary(props, downloadTask) {
   }
 
   const visibleAssignments = computed(() =>
-    onlyCourseGrades.value
+    onlyCourseGrades.value || Number(draft.daily_ratio) <= 0
       ? []
-      : assignments.value.filter((assignment) => assignment.status !== 'draft'),
+      : settings.finalCandidates.value.filter(
+          (a) => a.id !== finalAssignment.value?.id && Number(draft.weights[a.id]) > 0,
+        ),
   )
+  const finalColumnAssignment = computed(() =>
+    onlyCourseGrades.value ? null : finalAssignment.value,
+  )
+  // 权重调整后只为可见作业（含期末列）加载首张缩略图。
+  watch([visibleAssignments, finalColumnAssignment, students], ([daily, final, rows]) => {
+    const columns = final ? [...daily, final] : daily
+    const ids = rows.flatMap((student) =>
+      columns.map((a) => student.cells[a.id]?.previews?.[0]?.id).filter(Boolean),
+    )
+    if (ids.length) void redeemTickets(ids)
+  })
   const scoredStudents = computed(() => {
     const scores = new Map((settings.preview.value?.students || []).map((s) => [s.id, s.scores]))
     return students.value.map((student) => {
@@ -216,6 +245,37 @@ export function useCourseSummary(props, downloadTask) {
     )
   })
 
+  const saveDisabled = computed(
+    () =>
+      !dirty.value ||
+      props.readonly ||
+      !finalAssignment.value ||
+      !weightsMatch.value ||
+      settings.previewing.value ||
+      loading.value ||
+      saving.value ||
+      Boolean(loadError.value),
+  )
+  const saveStatus = computed(() => {
+    if (props.readonly) return '课程已归档，成绩设置只读'
+    if (saving.value) return '正在保存成绩设置…'
+    if (!finalAssignment.value)
+      return settings.finalCandidates.value.length
+        ? '请选择期末作业后再保存'
+        : '没有可选的期末作业：请先发布一项参与评分的作业'
+    if (!dirty.value) return savedNotice.value ? '成绩设置已保存' : '没有未保存的设置'
+    if (saveError.value) return `未保存：${saveError.value}`
+    if (settings.previewError.value) return '试算失败，请重试预览后保存'
+    if (!settings.preview.value || settings.previewing.value) return '正在核对成绩占比…'
+    if (!weightsMatch.value) return `平时作业合计 ${weightSum.value}%，应为 ${dailyTarget.value}%`
+    return '修改未保存'
+  })
+  watch(
+    () => [draft.daily_ratio, draft.final_assignment_id, ...Object.values(draft.weights)],
+    () => {
+      saveError.value = ''
+    },
+  )
   watch([() => props.courseId, onlyCourseGrades], load, { immediate: true })
   return {
     ...settings,
@@ -226,8 +286,11 @@ export function useCourseSummary(props, downloadTask) {
     keyword,
     onlyCourseGrades,
     saving,
+    saveDisabled,
+    saveStatus,
     exporting,
     visibleAssignments,
+    finalColumnAssignment,
     tableRows,
     load,
     saveConfig,

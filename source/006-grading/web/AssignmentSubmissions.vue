@@ -26,6 +26,8 @@ const {
   page,
   pageSize,
   total,
+  showPage,
+  matchingRows,
   findNextPending,
   loadPageData,
   refreshPreviewTickets,
@@ -39,6 +41,35 @@ const workspace = ref(false),
   workspaceIntent = ref('grade')
 const countsTowardGrade = computed(() => Number(assignment.value.counts_toward_grade ?? 1) === 1)
 const selectedRows = ref([])
+const table = ref(null)
+async function selectAllMatches() {
+  try {
+    const rows = await matchingRows(filter.value)
+    table.value?.selectRows(rows)
+  } catch (error) {
+    ElMessage.error(messageOf(error))
+  }
+}
+function exportExcellent() {
+  return downloadTask.start({
+    endpoint: window.mohenDesktop?.supportsSelectedDownload
+      ? '/api/assignments/' + route.params.id + '/excellent-list'
+      : undefined,
+    ticket: { kind: 'excellent-list', id: Number(route.params.id) },
+    fileName: assignment.value.title + '-优秀作业名单.xlsx',
+  })
+}
+function marked(row, value) {
+  if (row !== workspaceRow.value) return
+  row.excellent = value
+  const match = allRows.value.find((r) => r.api_base === row.api_base)
+  if (match) match.excellent = value
+  counts.value.excellent = Math.max(0, (counts.value.excellent || 0) + (value ? 1 : -1))
+}
+watch(workspace, (visible) => {
+  if (!visible && filter.value === 'excellent') loadPageData()
+})
+
 const submittedSelection = computed(() =>
   selectedRows.value.filter((row) => row.id && row.status === 'submitted'),
 )
@@ -50,20 +81,32 @@ async function openGrading(row, intent = 'grade') {
   workspaceIntent.value = intent
   workspace.value = true
 }
+async function navigate(row, direction) {
+  if (row) return openGrading(row)
+  const target = page.value + direction
+  if (target < 1 || (target - 1) * pageSize.value >= total.value) return
+  await showPage(target)
+  if (loadError.value) return
+  const next = allRows.value.at(direction > 0 ? 0 : -1)
+  if (next?.id && workspace.value) await openGrading(next)
+}
 async function onWorkspaceSaved(row, advance, nextRow) {
   const assignmentId = route.params.id
   await loadPageData()
   if (route.params.id !== assignmentId) return
+  table.value?.clear()
   if (advance) {
-    let next = nextRow
+    let next = nextRow && allRows.value.find((r) => r.id === nextRow.id && r.status === 'submitted')
     if (!next) {
       try {
         next = await findNextPending(row)
       } catch (error) {
-        ElMessage.error(`已保存本份作业，但未能载入下一份：${messageOf(error)}`)
+        workspace.value = false
+        return ElMessage.error(`已保存本份作业，但未能载入下一份：${messageOf(error)}`)
       }
     }
     if (next) {
+      if (!workspace.value || route.params.id !== assignmentId) return
       await refreshPreviewTickets(next)
       if (route.params.id !== assignmentId) return
       workspaceRow.value =
@@ -71,6 +114,7 @@ async function onWorkspaceSaved(row, advance, nextRow) {
       workspaceIntent.value = 'grade'
       workspace.value = true
     } else if (route.params.id === assignmentId) {
+      ElMessage.success('当前筛选范围内的作业已批改完成')
       workspace.value = false
     }
   } else if (workspace.value || row?.api_base) {
@@ -111,6 +155,7 @@ async function sendBatchReturn(rows, returnedReason) {
     )
     if (route.params.id === assignmentId) {
       await loadPageData()
+      table.value?.clear()
       selectedRows.value = []
     }
   } catch (error) {
@@ -149,7 +194,8 @@ watch(
     loadPageData()
   },
 )
-watch([filter, lateOnly, keyword, page, pageSize], () => {
+watch([filter, lateOnly, keyword], () => {
+  table.value?.clear()
   selectedRows.value = []
 })
 watch(
@@ -172,7 +218,7 @@ watch(
 onMounted(loadPageData)
 </script>
 <template>
-  <div>
+  <div class="data-page">
     <div class="page-head">
       <div>
         <el-button text @click="router.push(`/teacher/courses/${assignment.course_id || ''}`)"
@@ -182,7 +228,14 @@ onMounted(loadPageData)
         <p>截止 {{ assignment.deadline || '不限' }}</p>
       </div>
       <div class="assignment-actions">
-        <el-button type="primary" @click="downloadAssignmentZip"> 一键下载全部作业 </el-button>
+        <el-button
+          :disabled="!selectedRows.length || !!loadError"
+          @click="downloadAssignmentZip(selectedRows)"
+          >一键下载选中作业{{
+            selectedRows.length ? '（' + selectedRows.length + '）' : ''
+          }}</el-button
+        >
+        <el-button type="primary" @click="downloadAssignmentZip()"> 一键下载全部作业 </el-button>
       </div>
     </div>
 
@@ -237,6 +290,8 @@ onMounted(loadPageData)
           <el-radio-button value="graded"
             >{{ countsTowardGrade ? '已经评分' : '已阅' }}（{{ counts.graded }}）</el-radio-button
           >
+          <el-radio-button value="all">全部提交</el-radio-button>
+          <el-radio-button value="excellent">★ 优秀（{{ counts.excellent || 0 }}）</el-radio-button>
         </el-radio-group>
         <el-checkbox v-model="lateOnly" v-if="['submitted', 'graded'].includes(filter)">
           只看迟交
@@ -244,14 +299,34 @@ onMounted(loadPageData)
         <el-input v-model="keyword" clearable placeholder="搜索学号或姓名" style="width: 220px" />
       </div>
 
-      <div v-if="assignment.course_status !== 'archived'" class="toolbar batch-toolbar">
+      <div class="toolbar batch-toolbar">
         <span class="hint">已选 {{ selectedRows.length }} 条</span>
-        <el-button type="warning" :disabled="!submittedSelection.length" @click="batchReturn"
+        <el-button
+          v-if="filter === 'excellent' && counts.excellent"
+          link
+          type="primary"
+          @click="exportExcellent"
+          >导出优秀名单</el-button
+        >
+        <el-button
+          v-if="filter !== 'unsubmitted' && total > pageSize"
+          link
+          @click="selectAllMatches"
+          >跨页全选</el-button
+        >
+        <el-button v-if="selectedRows.length" link @click="table.clear()">清空选择</el-button>
+        <el-button
+          v-if="assignment.course_status !== 'archived'"
+          type="warning"
+          :disabled="!submittedSelection.length"
+          @click="batchReturn"
           >退回（{{ submittedSelection.length }}）</el-button
         >
       </div>
 
       <SubmissionTable
+        ref="table"
+        :key="route.params.id"
         :rows="allRows"
         :assignment="assignment"
         @download-file="downloadFile"
@@ -290,6 +365,11 @@ onMounted(loadPageData)
       :assignment="assignment"
       :initial-intent="workspaceIntent"
       :readonly="assignment.course_status === 'archived'"
+      :progress="stats"
+      :offset="(page - 1) * pageSize"
+      :total="total"
+      @marked="marked"
+      @navigate="navigate"
       @saved="onWorkspaceSaved"
       @download-file="downloadFile"
     />

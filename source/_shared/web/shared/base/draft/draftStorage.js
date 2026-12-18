@@ -1,16 +1,19 @@
-export function readDraftText(key) {
+export function readDraftText(key, storage = 'sessionStorage') {
   try {
-    return globalThis.sessionStorage.getItem(key)
+    return globalThis[storage].getItem(key)
   } catch {
     return null
   }
 }
 
-export function writeDraftText(key, value) {
+export function writeDraftText(key, value, storage = 'sessionStorage') {
   try {
-    if (value) globalThis.sessionStorage.setItem(key, value)
-    else globalThis.sessionStorage.removeItem(key)
-  } catch {}
+    if (value) globalThis[storage].setItem(key, value)
+    else globalThis[storage].removeItem(key)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function readDraftJson(key) {

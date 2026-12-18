@@ -34,16 +34,13 @@ test('提交检查：只展示逐题填写、源文件和预览图三类结果�
   await input(nodes(view.root, 'el-input')[0], '2小时')
   await input(nodes(view.root, 'FileDropZone')[0], new File(['drawing'], 'design.dwg'))
   await input(nodes(view.root, 'PreviewImagePicker')[0], [new File(['png'], 'preview.png')])
-  assert.deepEqual(checks(), [
-    '✓ 第1道必答题目已填写',
-    '✓ 源文件已上传并符合要求',
-    '✓ 预览图上传并符合要求',
-  ])
+  assert.deepEqual(checks(), [])
+  assert.match(textOf(view.root), /已满足提交要求/)
   assert.equal(button(view, '确认提交').props.disabled, false)
   await input(nodes(view.root, 'PreviewImagePicker')[0], [
     new File(['png'], 'one.png'),
     new File(['png'], 'two.png'),
   ])
-  assert.equal(checks()[2], '× 预览图超过最多 1 张')
+  assert.deepEqual(checks(), ['× 预览图超过最多 1 张'])
   assert.equal(button(view, '确认提交').props.disabled, true)
 })

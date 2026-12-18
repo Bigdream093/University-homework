@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import GradeWorkspace from '../../../006-grading/web/components/GradeWorkspace.vue'
 import CourseGradeTable from './CourseGradeTable.vue'
 import CourseGradeSettings from './CourseGradeSettings.vue'
+import CourseGradeImport from './CourseGradeImport.vue'
 import DownloadTaskPanel from '../../../_shared/web/shared/files/download/DownloadTaskPanel.vue'
 import DownloadHistory from '../../../_shared/web/shared/files/download/DownloadHistory.vue'
 import { useDownload } from '../../../_shared/web/shared/files/download/useDownload.js'
@@ -29,8 +30,11 @@ const {
   keyword,
   onlyCourseGrades,
   saving,
+  saveDisabled,
+  saveStatus,
   exporting,
   visibleAssignments,
+  finalColumnAssignment,
   tableRows,
   finalCandidates,
   weightRows,
@@ -52,6 +56,8 @@ const {
   workspaceAssignment,
   workspaceIntent,
   openWorkspace,
+  navigateWorkspace,
+  onMarked,
   onWorkspaceSaved: saveWorkspaceRow,
 } = useSummaryWorkspace(students, assignments, redeemTickets, applyTickets, () => props.courseId)
 async function onWorkspaceSaved(...args) {
@@ -59,6 +65,7 @@ async function onWorkspaceSaved(...args) {
   await previewNow()
 }
 const showWeights = ref(false)
+const showImport = ref(false)
 function downloadWorkspaceFile(row, file) {
   downloadTask.start(buildFileDownload(row, file))
 }
@@ -101,7 +108,7 @@ function updateWeight(id, value) {
             :precision="1"
             :step="5"
             :disabled="readonly"
-            style="width: 110px"
+            style="width: 136px"
           />
           <span class="hint">%</span>
           <span class="hint">期末 {{ draft.final_ratio }}%</span>
@@ -118,37 +125,30 @@ function updateWeight(id, value) {
             <el-checkbox v-model="onlyCourseGrades">仅显示课程成绩</el-checkbox>
           </div>
           <div class="config-group summary-actions">
+            <span class="hint" :class="{ unsaved: dirty && !readonly }" role="status">
+              {{ saveStatus }}
+            </span>
             <el-button
               type="primary"
-              :disabled="!dirty || readonly || !weightsMatch || !finalAssignment"
+              :disabled="saveDisabled"
               :loading="saving"
               @click="saveConfig()"
               >保存设置</el-button
             >
-            <el-button :loading="exporting" @click="exportExcel">导出成绩表</el-button>
+            <el-button :disabled="readonly || loading || saving" plain @click="showImport = true"
+              >导入成绩表</el-button
+            >
+            <el-button :loading="exporting" :disabled="saving || loading" @click="exportExcel()"
+              >导出成绩表</el-button
+            >
             <DownloadHistory />
           </div>
         </div>
       </div>
-      <el-alert
-        v-if="dirty && !readonly"
-        title="成绩设置已修改但尚未保存：三栏成绩为按当前设置的预览值，导出前会自动保存。"
-        type="warning"
-        show-icon
-        :closable="false"
-        style="margin-bottom: 12px"
-      />
-      <div class="summary-hint hint">
-        <span v-if="visibleAssignments.length">
-          点击预览图可直接放大；点击评分入口可查看答案和源文件并批改。
-        </span>
-        分数按百分制显示，保留 1 位小数。有正权重的作业未定分时，总成绩待定。
-        <span v-if="!finalAssignment">每门课须指定一项期末作业才能保存成绩设置。</span>
-      </div>
-
       <CourseGradeTable
         :table-rows="tableRows"
         :visible-assignments="visibleAssignments"
+        :final-column-assignment="finalColumnAssignment"
         :draft="draft"
         :readonly="readonly"
         @workspace="openWorkspace"
@@ -166,6 +166,15 @@ function updateWeight(id, value) {
         @weight="updateWeight"
         @distribute="distributeEvenly"
       />
+      <CourseGradeImport
+        v-if="showImport"
+        :key="courseId"
+        v-model="showImport"
+        :course-id="courseId"
+        :course-name="courseName"
+        :readonly="readonly"
+        @imported="load"
+      />
       <GradeWorkspace
         v-model="workspace"
         :row="workspaceRow"
@@ -173,6 +182,8 @@ function updateWeight(id, value) {
         :assignment="workspaceAssignment"
         :initial-intent="workspaceIntent"
         :readonly="readonly"
+        @navigate="navigateWorkspace"
+        @marked="onMarked"
         @saved="onWorkspaceSaved"
         @download-file="downloadWorkspaceFile"
       />
@@ -186,6 +197,7 @@ function updateWeight(id, value) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -208,6 +220,7 @@ function updateWeight(id, value) {
 }
 .summary-action-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -216,15 +229,9 @@ function updateWeight(id, value) {
 .summary-actions {
   flex-wrap: wrap;
 }
-.summary-hint {
-  margin: 0 0 10px;
-  padding: 8px 12px;
-  border-left: 3px solid var(--color-primary-border);
-  border-radius: 0 8px 8px 0;
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
+.unsaved {
+  color: var(--color-warning-fg);
   font-size: 13px;
-  line-height: 1.6;
 }
 @media (max-width: 760px) {
   .summary-action-row {

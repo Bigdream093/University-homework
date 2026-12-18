@@ -1,3 +1,4 @@
+import { logUpload } from './uploadLogger.js'
 import { Router } from 'express'
 import { auth } from '../../base/requireAuth.js'
 import {
@@ -27,11 +28,14 @@ uploadChunkRoutes.put('/upload-sessions/:id/files/:fileId/chunk', auth, async (r
     range: req.get('Content-Range'),
     chunkHash: req.get('X-Chunk-SHA256'),
     stream: req,
+    response: res,
   })
   res.json(result)
 })
 router.post('/upload-sessions/:id/complete', auth, async (req, res) => {
-  res.json(await completeUploadSession(req.params.id, req.user, req.body?.metadata))
+  const result = await completeUploadSession(req.params.id, req.user, req.body?.metadata)
+  logUpload('UPLOAD_SESSION_COMPLETED', { actor: req.user.id, session: req.params.id })
+  res.json(result)
 })
 router.delete('/upload-sessions/:id', auth, (req, res) =>
   res.json(cancelUploadSession(req.params.id, req.user)),

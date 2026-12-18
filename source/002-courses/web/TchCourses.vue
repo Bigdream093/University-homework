@@ -82,7 +82,7 @@ async function archive(course) {
       course.status === 'active'
         ? '归档后停止提交，取消待审批延期和定时排期。确认归档？'
         : '确认恢复课程？',
-      '确认',
+      courseLabel(course),
     )
     await api.post('/courses/' + course.id + (course.status === 'active' ? '/archive' : '/restore'))
     await load()
@@ -165,27 +165,75 @@ function editionLabel(course, editions) {
     .filter(Boolean)
     .join(' · ')
 }
+function courseLabel(course) {
+  return [course.name, course.semester || '未标注学期', course.code, '#' + course.id]
+    .filter(Boolean)
+    .join(' · ')
+}
+const editingId = ref(null)
+const legacySemester = ref('')
+function openEdit(course) {
+  const match = course.semester?.trim().match(/^(\d{4})\s*(春季|秋季)$/)
+  editingId.value = course.id
+  legacySemester.value = match ? '' : course.semester || '未标注学期'
+  Object.assign(form, {
+    course_type: course.course_type ?? 'regular',
+    group_enabled: Boolean(course.group_enabled),
+    name: course.name,
+    code: course.code || '',
+    semesterYear: match?.[1] || '',
+    semesterTerm: match?.[2] || '',
+  })
+  dialog.value = true
+}
 function openCourseForm() {
+  editingId.value = null
+  legacySemester.value = ''
   Object.assign(form, {
     course_type: 'regular',
+    group_enabled: false,
     name: '',
     code: '',
     ...semesterFields(),
   })
   dialog.value = true
 }
-async function create() {
+async function saveCourse() {
   if (loading.value) return
   if (!form.name.trim()) return ElMessage.warning('请填写课程名称')
-  if (!validSemester(form)) return
+  const keepSemester = legacySemester.value && !form.semesterYear && !form.semesterTerm
+  if (!keepSemester && !validSemester(form)) return
   loading.value = true
   try {
     const isTemporary = form.course_type === 'temporary'
     const payload = {
-      name: form.name,
-      code: form.code,
-      semester: semesterText(form),
-      ...(isTemporary ? { course_type: form.course_type } : {}),
+      name: form.name.trim(),
+      group_enabled: form.group_enabled,
+      code: form.code.trim(),
+      ...(!keepSemester ? { semester: semesterText(form) } : {}),
+      ...(editingId.value || isTemporary ? { course_type: form.course_type } : {}),
+    }
+    if (editingId.value) {
+      const current = courses.value.find((item) => item.id === editingId.value)
+      if (current?.group_enabled && !form.group_enabled) {
+        await ElMessageBox.confirm(
+          '关闭后，学生将看不到「小组」。已有分组名单、作业记录和成绩都会保留。确定关闭吗？',
+          '关闭分组作业',
+          { confirmButtonText: '关闭并保存', cancelButtonText: '取消', type: 'warning' },
+        )
+      }
+      const { data } = await api.put('/courses/' + editingId.value, payload)
+      if (current)
+        Object.assign(current, {
+          name: data.name,
+          code: data.code,
+          semester: data.semester,
+          course_type: data.course_type,
+          group_enabled: data.group_enabled,
+        })
+      dialog.value = false
+      ElMessage.success('课程已更新')
+      return
     }
     const { data } = await api.post('/courses', payload)
     ElMessage.success('课程已创建')
@@ -194,7 +242,16 @@ async function create() {
     if (isTemporary) await router.push(`/teacher/courses/${data.id}`)
     else await load()
   } catch (error) {
+    if (isDialogDismissal(error)) return
     ElMessage.error(messageOf(error))
+    if (
+      editingId.value &&
+      (error.response?.status === 404 ||
+        (error.response?.status === 409 && messageOf(error).includes('已归档')))
+    ) {
+      dialog.value = false
+      await load()
+    }
   } finally {
     loading.value = false
   }
@@ -202,7 +259,7 @@ async function create() {
 async function remove(course) {
   try {
     await ElMessageBox.confirm(
-      `确认删除“${course.name}”？相关作业与提交记录也会删除。`,
+      `确认删除“${courseLabel(course)}”？相关作业与提交记录也会删除。`,
       '删除课程',
       { type: 'warning' },
     )
@@ -294,6 +351,7 @@ onMounted(load)
             }}</span>
           </div>
           <div class="course-card-actions">
+            <el-button text @click="openEdit(course)">编辑</el-button>
             <el-button text @click="archive(course)">归档</el-button>
             <el-button text type="danger" @click="remove(course)">删除课程</el-button>
           </div>
@@ -304,7 +362,9 @@ onMounted(load)
               {{ course.name }}
             </router-link>
           </h3>
-          <span class="course-semester">{{ course.semester || '未标注学期' }}</span>
+          <span class="course-semester">{{
+            [course.semester || '未标注学期', course.code].filter(Boolean).join(' · ')
+          }}</span>
         </div>
         <div class="course-summary">
           <div class="course-summary-item">
@@ -335,17 +395,38 @@ onMounted(load)
       <h3>还没有课程</h3>
       <p>创建第一门课程，然后导入学生名单。</p>
     </div>
-    <el-dialog v-model="dialog" title="新建课程" width="min(520px,92vw)"
-      ><el-form label-position="top"
-        ><el-form-item label="课程用途">
-          <el-radio-group v-model="form.course_type" aria-label="课程用途" :disabled="loading">
-            <el-radio-button v-for="(label, type) in coursePurpose" :key="type" :value="type">
-              {{ label }}
-            </el-radio-button>
-          </el-radio-group> </el-form-item
-        ><el-form-item label="课程名称"
-          ><el-input v-model="form.name" placeholder="例如：城乡规划设计（一）" /></el-form-item
+    <el-dialog
+      v-model="dialog"
+      :title="editingId ? '编辑课程' : '新建课程'"
+      :close-on-click-modal="!loading"
+      :close-on-press-escape="!loading"
+      :show-close="!loading"
+      width="min(520px,92vw)"
+      ><el-form label-position="top" :disabled="loading"
+        ><div class="course-option-row">
+          <el-form-item label="是否启用分组作业">
+            <el-radio-group v-model="form.group_enabled" aria-label="是否启用分组作业">
+              <el-radio-button :value="true">是</el-radio-button>
+              <el-radio-button :value="false">否</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="课程用途">
+            <el-radio-group v-model="form.course_type" aria-label="课程用途">
+              <el-radio-button v-for="(label, type) in coursePurpose" :key="type" :value="type">
+                {{ label }}
+              </el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </div>
+        <el-form-item label="课程名称"
+          ><el-input
+            v-model="form.name"
+            maxlength="200"
+            placeholder="例如：城乡规划设计（一）" /></el-form-item
         ><el-form-item label="学期">
+          <div v-if="legacySemester" class="legacy-semester">
+            原学期为「{{ legacySemester }}」，两项留空可保留原值。
+          </div>
           <div class="semester-fields">
             <div class="semester-year">
               <el-input
@@ -356,17 +437,23 @@ onMounted(load)
               />
             </div>
             <div class="semester-term">
-              <el-select v-model="form.semesterTerm" placeholder="选择春季或秋季">
+              <el-select
+                v-model="form.semesterTerm"
+                :clearable="!!legacySemester"
+                placeholder="选择春季或秋季"
+              >
                 <el-option v-for="term in terms" :key="term" :label="term" :value="term" />
               </el-select>
             </div>
           </div> </el-form-item
-        ><el-form-item label="课程代码"
-          ><el-input v-model="form.code" placeholder="例如：URP301"
+        ><el-form-item label="课程代码（选填）"
+          ><el-input v-model="form.code" maxlength="100" placeholder="例如：URP301"
         /></el-form-item> </el-form
       ><template #footer
-        ><el-button @click="dialog = false">取消</el-button
-        ><el-button type="primary" :loading="loading" @click="create">创建课程</el-button></template
+        ><el-button :disabled="loading" @click="dialog = false">取消</el-button
+        ><el-button type="primary" :loading="loading" @click="saveCourse">{{
+          editingId ? '保存修改' : '创建课程'
+        }}</el-button></template
       ></el-dialog
     ><el-dialog v-model="copyDialog" title="从往期课程新建" width="min(520px,94vw)">
       <el-form label-position="top">
@@ -403,7 +490,9 @@ onMounted(load)
           </div>
         </el-form-item>
       </el-form>
-      <p>带入课程设置、资料和作业草稿。新课需重新导入名单、设置作业截止时间。</p>
+      <p>
+        沿用原课分组设置，带入资料和作业草稿。原课未启用分组时只带入个人作业。新课需重新导入名单、分组并设置截止时间。
+      </p>
       <template #footer
         ><el-button type="primary" :loading="copyLoading" @click="copy">{{
           copySignature ? '重试创建' : '创建课程'
@@ -529,6 +618,17 @@ onMounted(load)
   gap: 8px;
 }
 
+.course-option-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.legacy-semester {
+  width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
 .semester-fields {
   display: flex;
   gap: 8px;

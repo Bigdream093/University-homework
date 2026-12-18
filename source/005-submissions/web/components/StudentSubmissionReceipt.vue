@@ -1,61 +1,50 @@
 <script setup>
-defineProps({
-  modelValue: { type: Boolean, default: false },
-  receipt: { type: Object, default: null },
-  requirePreview: { type: Boolean, default: false },
-})
-
+defineProps({ modelValue: Boolean, receipt: Object })
 defineEmits(['update:modelValue', 'show-history', 'return-to-course'])
 </script>
-
 <template>
   <el-dialog
     :model-value="modelValue"
     title="提交成功"
-    width="min(480px,92vw)"
+    class="student-receipt-dialog"
+    width="min(420px,92vw)"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <template v-if="receipt">
-      <p class="hint" style="margin-top: 0">回执编号：{{ receipt.receipt_no }}</p>
-      <div class="receipt-grid">
-        <span>提交时间</span><b>{{ receipt.submitted_at }}</b> <span>状态</span
-        ><b :class="receipt.is_late ? 'late' : ''">{{
-          receipt.is_late ? '迟交（老师可见）' : '准时'
-        }}</b>
-        <span>源文件</span><b>{{ receipt.display_file_name || receipt.file_name || '在线作答' }}</b>
-        <template v-if="requirePreview"
-          ><span>预览图</span><b>{{ receipt.preview_count }} 张</b></template
-        >
-        <span>提交次数</span><b>第 {{ receipt.submit_count }} 次</b>
+      <p v-if="receipt.receipt_no">
+        提交回执：<strong>{{ receipt.receipt_no }}</strong>
+      </p>
+      <div class="result-time">
+        {{ receipt.submitted_at }}
+        <el-tag :type="receipt.is_late ? 'warning' : 'success'" size="small">{{
+          receipt.is_late ? '迟交' : '准时提交'
+        }}</el-tag>
       </div>
-      <el-alert
-        v-if="receipt.is_late"
-        title="本次提交已超过截止时间，系统已标记为迟交，老师可以看到。"
-        type="warning"
-        show-icon
-        :closable="false"
-        style="margin-top: 12px"
-      />
-      <p class="hint" style="margin-bottom: 0">
-        可在“提交历史”中查看本次回执。如作业被退回，可查看退回原因。
+      <p>
+        {{ receipt.display_file_name || receipt.file_name || '在线作答'
+        }}<span v-if="receipt.preview_count"> · 预览图 {{ receipt.preview_count }} 张</span>
       </p>
     </template>
     <template #footer>
-      <el-button @click="$emit('update:modelValue', false)">关闭</el-button>
-      <el-button @click="$emit('show-history')">查看本次提交</el-button>
-      <el-button type="primary" @click="$emit('return-to-course')"> 返回课程 </el-button>
+      <el-button @click="$emit('show-history')">查看提交历史</el-button>
+      <el-button type="primary" @click="$emit('return-to-course')">返回课程</el-button>
     </template>
   </el-dialog>
 </template>
-
 <style scoped>
-.receipt-grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 18px;
-  margin: 12px 0;
+.result-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
-.receipt-grid span {
-  color: var(--color-text-muted);
+p {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  margin: 12px 0 0;
+}
+p span {
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
 }
 </style>

@@ -93,6 +93,8 @@ export function useSummaryWorkspace(students, assignments, redeemTickets, applyT
     const found = findCellByApiBase(row.api_base)
     if (!found) return null
     const updates = {
+      grade_version: row.grade_version,
+      excellent: row.status === 'returned' ? 0 : row.excellent,
       status: row.status,
       score: row.score,
       comment: row.comment || '',
@@ -103,6 +105,19 @@ export function useSummaryWorkspace(students, assignments, redeemTickets, applyT
       if (cell?.api_base === row.api_base) Object.assign(cell, updates)
     }
     return found
+  }
+  function onMarked(row, value) {
+    if (row !== workspaceRow.value) return
+    row.excellent = value
+    for (const student of students.value) {
+      const cell = student.cells[workspaceAssignment.value.id]
+      if (cell?.api_base === row.api_base) cell.excellent = value
+    }
+  }
+  async function navigateWorkspace(row) {
+    if (!row) return
+    const found = findCellByApiBase(row.api_base)
+    if (found) await openWorkspace(found.student, found.assignment)
   }
   async function onWorkspaceSaved(row, advance, nextRow) {
     const saved = patchSavedRow(row)
@@ -132,6 +147,8 @@ export function useSummaryWorkspace(students, assignments, redeemTickets, applyT
     workspaceAssignment,
     workspaceIntent,
     openWorkspace,
+    navigateWorkspace,
+    onMarked,
     onWorkspaceSaved,
   }
 }

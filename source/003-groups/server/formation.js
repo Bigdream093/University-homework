@@ -1,11 +1,9 @@
 import { db } from '../../_app/server/src/database/db.js'
+import { courseAccess, fail, idValue } from '../../_shared/server/shared/business/access.js'
 import {
-  courseAccess,
-  fail,
-  idValue,
-  textValue,
-} from '../../_shared/server/shared/business/access.js'
-import { courseGroupingIssue } from '../../_shared/server/shared/business/groupMembers.js'
+  courseGroupingIssue,
+  studentGroupActionCounts,
+} from '../../_shared/server/shared/business/groupMembers.js'
 import { nowText } from '../../_shared/server/shared/base/time.js'
 import { createGroup, updateGroup, listCourseGroups, groupTitle } from './courseGroups.js'
 
@@ -17,7 +15,7 @@ function rules(id) {
 function roster(id) {
   return db
     .prepare(
-      `SELECT u.id,u.name FROM course_students c JOIN users u ON u.id=c.student_id
+      `SELECT u.id,u.name,u.username FROM course_students c JOIN users u ON u.id=c.student_id
     WHERE c.course_id=? AND u.status='active' AND u.role='student' ORDER BY u.id`,
     )
     .all(id)
@@ -36,7 +34,7 @@ function record(id, user, action, detail) {
 }
 
 export function getGroupFormation(courseId, user) {
-  const course = courseAccess(courseId, user)
+  const course = courseAccess(courseId, user, { groups: true })
   const settings = rules(course.id)
   const mine = membership(course.id, user.id)
   const open = settings.state === 'open' && course.status === 'active'
@@ -45,7 +43,7 @@ export function getGroupFormation(courseId, user) {
     open && user.role === 'student' && !mine
       ? db
           .prepare(
-            `SELECT g.id,g.name,count(m.student_id) size FROM course_groups g
+            `SELECT g.id,g.name,leader.name leader_name,count(m.student_id) size FROM course_groups g
         JOIN course_group_members m ON m.course_group_id=g.id
         JOIN course_students c ON c.course_id=g.course_id AND c.student_id=g.leader_id
         JOIN users leader ON leader.id=g.leader_id AND leader.role='student' AND leader.status='active'
@@ -58,8 +56,9 @@ export function getGroupFormation(courseId, user) {
     open && user.role === 'student'
       ? db
           .prepare(
-            `SELECT r.*,g.name group_name,u.name student_name FROM group_join_requests r
+            `SELECT r.*,g.name group_name,leader.name leader_name,u.name student_name,u.username student_username FROM group_join_requests r
         JOIN course_groups g ON g.id=r.group_id JOIN users u ON u.id=r.student_id
+        JOIN users leader ON leader.id=g.leader_id
         WHERE g.course_id=? AND (r.student_id=? OR g.leader_id=?) ORDER BY r.id`,
           )
           .all(course.id, user.id, user.id)
@@ -77,7 +76,11 @@ export function getGroupFormation(courseId, user) {
             ? courseGroupingIssue(own, new Set(eligible.map(({ id }) => id)), settings)
             : '',
         }
-      : {}),
+      : {
+          pending_action_count: open
+            ? studentGroupActionCounts(user.id, course.id).get(course.id) || 0
+            : 0,
+        }),
     open,
     own,
     available,
@@ -96,7 +99,7 @@ function closeRequests(id) {
 export function applyGroupFormationAction(courseId, user, body) {
   return db
     .transaction(() => {
-      const course = courseAccess(courseId, user, { write: true })
+      const course = courseAccess(courseId, user, { groups: true, write: true })
       const settings = rules(course.id)
       const action = body.action
       const mine = membership(course.id, user.id)
@@ -168,7 +171,6 @@ export function applyGroupFormationAction(courseId, user, body) {
             sourceId === group.id
           )
             fail(409, '学生的小组已变化，请刷新')
-          if (settings.state === 'locked') textValue(body.reason, '调整原因')
           const groups = listCourseGroups(course.id, user)
           const source = groups.find((item) => item.id === sourceId)
           const target = groups.find((item) => item.id === group.id)

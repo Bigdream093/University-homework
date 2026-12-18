@@ -5,9 +5,9 @@ import api, { messageOf } from '../../_shared/web/shared/base/api/apiRequest.js'
 import { isDialogDismissal } from '../../_shared/web/shared/ui/interaction/dialog.js'
 import { useRefresh } from '../../_shared/web/shared/ui/list/useRefresh.js'
 import CourseGroups from './CourseGroups.vue'
+import GroupCard from '../../_shared/web/shared/business/groups/GroupCard.vue'
 import GroupMemberList from '../../_shared/web/shared/business/groups/GroupMemberList.vue'
 const formation = ref(null)
-const formationState = ref('inactive')
 const props = defineProps({ courseId: [String, Number], readonly: Boolean, embedded: Boolean })
 const groups = ref([]),
   students = ref([]),
@@ -56,13 +56,6 @@ const ungrouped = computed(() =>
       !groups.value.some((group) => group.members.some((member) => member.id === student.id)),
   ),
 )
-function orderedMembers(group) {
-  return [...group.members].sort(
-    (left, right) =>
-      Number(right.id === group.leader_id) - Number(left.id === group.leader_id) ||
-      left.username.localeCompare(right.username),
-  )
-}
 function open(group) {
   form.value = group
     ? {
@@ -106,11 +99,7 @@ async function remove(group) {
       '删除「' + group.name + '」？',
       { type: 'warning', confirmButtonText: '删除小组', cancelButtonText: '取消' },
     )
-    const reason =
-      formationState.value === 'locked'
-        ? (await ElMessageBox.prompt('请填写删除原因', '调整当前分组')).value
-        : ''
-    await api.delete('/groups/' + group.id, { data: { reason } })
+    await api.delete('/groups/' + group.id)
     await formation.value?.load()
     await load()
   } catch (error) {
@@ -128,15 +117,11 @@ async function moveMember() {
   const { source, member } = moving.value
   saving.value = true
   try {
-    const { value: reason } = await ElMessageBox.prompt('请填写调组原因', '调组', {
-      inputValidator: (value) => !!value?.trim() || '请填写原因',
-    })
     await api.post('/courses/' + props.courseId + '/group-formation', {
       action: 'move',
       student_id: member.id,
       source_group_id: source.id,
       group_id: destination.value,
-      reason,
     })
     moving.value = null
     await Promise.all([load(), formation.value?.load()])
@@ -159,7 +144,6 @@ useRefresh(load)
       :readonly="readonly"
       teacher
       @changed="load"
-      @state="formationState = $event"
     >
       <template #group-actions="{ busy }">
         <el-button type="primary" :disabled="readonly || busy" @click="open()">创建小组</el-button>
@@ -178,34 +162,15 @@ useRefresh(load)
     </section>
     <h3 class="group-list-title">当前课程小组</h3>
     <div class="group-grid">
-      <article v-for="group in groups" :key="group.id" class="group-card">
-        <div class="group-card-head">
-          <div>
-            <h4 class="group-title">
-              <span v-if="group.group_number != null" class="group-number">
-                第 {{ group.group_number }} 组
-              </span>
-              <span class="group-count">{{ group.members.length }} 人</span>
-              <span v-if="group.group_label || group.group_number == null" class="group-name">
-                {{ group.group_label || group.name }}
-              </span>
-            </h4>
-          </div>
-          <div v-if="!readonly" class="group-card-actions">
-            <el-button size="small" @click="open(group)">编辑</el-button>
-            <el-button size="small" type="danger" text @click="remove(group)">删除</el-button>
-          </div>
-        </div>
-        <GroupMemberList
-          class="group-card-members"
-          :members="orderedMembers(group)"
-          :leader-id="group.leader_id"
-        >
-          <template v-if="!readonly && groups.length > 1" #actions="{ member }">
-            <el-button size="small" text @click="openMove(group, member)">调组</el-button>
-          </template>
-        </GroupMemberList>
-      </article>
+      <GroupCard v-for="group in groups" :key="group.id" :group="group">
+        <template v-if="!readonly" #header>
+          <el-button size="small" @click="open(group)">编辑</el-button>
+          <el-button size="small" type="danger" text @click="remove(group)">删除</el-button>
+        </template>
+        <template v-if="!readonly && groups.length > 1" #actions="{ member }">
+          <el-button size="small" text @click="openMove(group, member)">调组</el-button>
+        </template>
+      </GroupCard>
     </div>
     <el-dialog
       :model-value="!!moving"
@@ -300,9 +265,6 @@ useRefresh(load)
             </div>
           </div>
         </el-form-item>
-        <el-form-item v-if="formationState === 'locked'" label="调整原因"
-          ><el-input v-model="form.reason"
-        /></el-form-item>
         <el-form-item label="组长 / 默认提交人">
           <el-select
             v-model="form.leader_id"
@@ -354,60 +316,6 @@ useRefresh(load)
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, (100% - 28px) / 3)), 1fr));
   gap: 14px;
-}
-.group-card {
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-}
-.group-card-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.group-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin: 0;
-  color: var(--color-text);
-  font-size: 16px;
-  line-height: 1.4;
-}
-.group-number {
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--color-neutral-bg);
-  color: var(--color-neutral-fg);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.group-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.group-count {
-  display: inline-block;
-  color: var(--color-text-muted);
-  font-weight: 400;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.group-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.group-card-actions :deep(.el-button) {
-  margin: 0;
-}
-.group-card-members {
-  grid-template-columns: minmax(0, 1fr);
 }
 .member-picker {
   display: grid;

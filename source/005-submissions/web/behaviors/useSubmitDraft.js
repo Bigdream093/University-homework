@@ -9,31 +9,49 @@ import { createDebouncedTask } from '../../../_shared/web/shared/ui/interaction/
 export function useSubmitDraft({ assignmentId, content, answerValues, questions }) {
   const draftTask = createDebouncedTask(350)
   const contentBaseline = ref('')
+  const draftStatus = ref('')
+  const owner = readSession()?.user?.id
+  const server = globalThis.location?.origin || ''
+  const storage = 'localStorage'
 
   function ownerKey(id, kind) {
-    return `draft:${kind}:${readSession()?.user?.id || 'guest'}:${id}`
+    return `draft:${kind}:${owner || 'guest'}:${id}`
   }
 
   function submissionKey(id) {
-    return ownerKey(id, 'submission')
+    return owner && server ? `draft:v2:${server}:${owner}:${id}` : null
   }
 
   function fileKey(id) {
     return ownerKey(id, 'submission-file')
   }
 
-  function scheduleContent(value, id = assignmentId()) {
+  function persist(id, draft) {
     const key = submissionKey(String(id))
+    const legacy = ownerKey(String(id), 'submission')
+    const saved = key ? writeDraftText(key, draft, storage) : writeDraftText(legacy, draft)
+    if (saved && key) writeDraftText(legacy, '')
+    draftStatus.value = !saved && draft ? 'failed' : draft ? 'saved' : ''
+    return saved || !draft
+  }
+
+  function scheduleContent(value, id = assignmentId()) {
     const draft = value === contentBaseline.value ? '' : value
-    draftTask.schedule(() => writeDraftText(key, draft))
+    draftTask.schedule(() => persist(id, draft))
   }
 
   function setBaseline(value) {
+    draftTask.flush()
     contentBaseline.value = value || ''
+    draftStatus.value = ''
   }
 
   function readContent(id, fallback) {
-    return readDraftText(submissionKey(String(id))) ?? fallback
+    const key = submissionKey(String(id))
+    const draft =
+      (key ? readDraftText(key, storage) : null) ??
+      readDraftText(ownerKey(String(id), 'submission'))
+    return draft ?? fallback
   }
 
   function readPreviousFileName(id) {
@@ -49,18 +67,20 @@ export function useSubmitDraft({ assignmentId, content, answerValues, questions 
   }
 
   function clearContent(id) {
-    const key = submissionKey(String(id))
     draftTask.cancel()
-    writeDraftText(key, '')
+    const key = submissionKey(String(id))
+    if (key && !writeDraftText(key, '', storage)) {
+      draftStatus.value = 'failed'
+    } else {
+      draftStatus.value = ''
+    }
+    writeDraftText(ownerKey(String(id), 'submission'), '')
   }
 
   function saveDraft(id = assignmentId()) {
     draftTask.cancel()
     if (questions.value.length) content.value = JSON.stringify({ answers: answerValues.value })
-    writeDraftText(
-      submissionKey(String(id)),
-      content.value === contentBaseline.value ? '' : content.value,
-    )
+    return persist(id, content.value === contentBaseline.value ? '' : content.value)
   }
 
   function setRequiredAnswer(id, value) {
@@ -77,6 +97,7 @@ export function useSubmitDraft({ assignmentId, content, answerValues, questions 
 
   return {
     contentBaseline,
+    draftStatus,
     setBaseline,
     readContent,
     readPreviousFileName,

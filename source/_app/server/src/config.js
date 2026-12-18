@@ -24,6 +24,9 @@ if (
 const uploadMaxMb = Number(process.env.UPLOAD_MAX_MB || 1024)
 const materialUploadMaxMb = Number(process.env.MATERIAL_UPLOAD_MAX_MB || 10240)
 const uploadRequestTimeoutMs = Number(process.env.UPLOAD_REQUEST_TIMEOUT_MS || 2 * 60 * 60 * 1000)
+const uploadChunkIdleMs = Number(process.env.UPLOAD_CHUNK_IDLE_MS || 60_000)
+if (!Number.isSafeInteger(uploadChunkIdleMs) || uploadChunkIdleMs < 1000 || uploadChunkIdleMs > 2_147_483_647)
+  throw new Error('UPLOAD_CHUNK_IDLE_MS 必须在 1000 到 2147483647 毫秒之间')
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0)
 if (!Number.isFinite(uploadMaxMb) || uploadMaxMb <= 0) throw new Error('UPLOAD_MAX_MB 必须是正数')
 if (!Number.isFinite(materialUploadMaxMb) || materialUploadMaxMb <= 0)
@@ -42,7 +45,7 @@ const corsOrigins = (corsSetting || '')
     const url = URL.parse(origin)
     if (
       !url ||
-      !['http:', 'https:'].includes(url.protocol) ||
+      url.protocol !== 'http:' ||
       url.hostname.includes('*') ||
       url.username ||
       url.password ||
@@ -50,7 +53,7 @@ const corsOrigins = (corsSetting || '')
       url.search ||
       url.hash
     )
-      throw new Error('CORS_ORIGINS 只允许明确的 HTTP 或 HTTPS 来源，可包含端口')
+      throw new Error('CORS_ORIGINS 只允许明确的 HTTP 来源，可包含端口')
     return url.origin
   })
 if (corsSetting && !corsOrigins.length) throw new Error('CORS_ORIGINS 已设置但没有解析出有效来源')
@@ -70,6 +73,7 @@ export const config = {
   materialUploadMaxMb,
   materialUploadMaxBytes: materialUploadMaxMb * 1024 ** 2,
   uploadRequestTimeoutMs,
+  uploadChunkIdleMs,
   trustProxyHops,
   dataDir: resolveStorageDir(process.env.DATA_DIR, 'data'),
   uploadDir: resolveStorageDir(process.env.UPLOAD_DIR, 'uploads'),

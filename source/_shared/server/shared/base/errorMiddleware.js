@@ -1,3 +1,4 @@
+import { logUpload } from '../files/upload/uploadLogger.js'
 export function errorHandler(err, req, res, _next) {
   const multerMessages = {
     LIMIT_PART_COUNT: '上传内容部分过多',
@@ -18,6 +19,20 @@ export function errorHandler(err, req, res, _next) {
     if (requestId) console.error(`[request:${requestId}]`, err)
     else console.error(err)
   }
+  const upload = req.originalUrl?.match(
+    /^\/api\/upload-sessions(?:\/([a-f0-9-]+)(?:\/files\/([a-f0-9-]+))?)?/i,
+  )
+  if (upload)
+    logUpload(err.publicCode || 'UPLOAD_REQUEST_FAILED', {
+      status,
+      actor: req.user?.id,
+      session: upload[1],
+      fileId: upload[2],
+      requestId,
+      method: req.method,
+      ...err.uploadProgress,
+    })
+  if (res.destroyed) return
   if (res.headersSent) return res.end()
   res.status(status).json({
     message:

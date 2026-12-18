@@ -4,12 +4,22 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { messageOf } from '../../_shared/web/shared/base/api/apiRequest.js'
 import { clearSession, readSession } from '../../_shared/web/shared/base/session/userSession.js'
+import {
+  isDesktopWindow,
+  replaceWithIdentityPage,
+  savePasswordChangeNotice,
+} from '../../_shared/web/shared/base/session/identityNavigation.js'
 const form = reactive({ oldPassword: '', newPassword: '', confirm: '' }),
   loading = ref(false),
   route = useRoute(),
   router = useRouter()
+function showChangeResult(localUpdateFailed) {
+  if (localUpdateFailed) ElMessage.warning('密码已修改，但未能更新本机保存的密码，请手动输入新密码')
+  else ElMessage.success('密码已修改，请重新登录')
+}
 async function save() {
   if (form.newPassword !== form.confirm) return ElMessage.warning('两次输入的新密码不一致')
+  if (form.newPassword.length < 6) return ElMessage.warning('新密码至少6位')
   const session = readSession()
   loading.value = true
   try {
@@ -17,22 +27,35 @@ async function save() {
     if (readSession() !== session) return
     const username = session?.user.username
     const desktop = window.kexuDesktop
+    let localUpdateFailed = false
     if (desktop?.getSavedCredentials && desktop?.saveCredentials && username) {
       try {
         const saved = await desktop.getSavedCredentials()
-        if (saved.credentials?.username?.trim().toLowerCase() === username.trim().toLowerCase())
-          await desktop.saveCredentials({
+        if (saved?.available !== true) localUpdateFailed = true
+        else if (
+          saved.credentials?.username?.trim().toLowerCase() === username.trim().toLowerCase()
+        ) {
+          const result = await desktop.saveCredentials({
             username,
             password: form.newPassword,
             remember: true,
           })
+          localUpdateFailed = result?.available === false
+        }
       } catch {
-        // 密码修改成功不依赖本地密码存储。
+        localUpdateFailed = true
       }
     }
-    ElMessage.success('密码已修改，请重新登录')
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    if (clearSession(session)) router.push({ path: '/login', query: redirect ? { redirect } : {} })
+    const target = { path: '/login', query: redirect ? { redirect } : {} }
+    if (!clearSession(session)) return
+    if (isDesktopWindow()) {
+      if (!savePasswordChangeNotice(localUpdateFailed)) showChangeResult(localUpdateFailed)
+      replaceWithIdentityPage(router, target)
+      return
+    }
+    showChangeResult(localUpdateFailed)
+    void router.push(target)
   } catch (error) {
     ElMessage.error(messageOf(error))
   } finally {
@@ -45,7 +68,7 @@ async function save() {
     <div class="page-head">
       <div>
         <h1>修改密码</h1>
-        <p>建议使用至少8位且不易猜测的密码</p>
+        <p>新密码至少 6 位，不能与原密码相同</p>
       </div>
     </div>
     <div class="panel" style="max-width: 520px">

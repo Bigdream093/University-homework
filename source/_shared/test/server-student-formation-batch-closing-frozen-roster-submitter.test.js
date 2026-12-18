@@ -68,13 +68,13 @@ test('student formation, batch closing, frozen roster and submitter replacement 
   })
   assert.equal(allocated.own.length, 2)
   assert.equal((await call(f.teacher, 'post', endpoint, { action: 'lock' })).state, 'locked')
+  const a = await assignment(f, { status: 'draft', work_mode: 'group' })
   const reopened = await call(f.teacher, 'post', endpoint, { action: 'open' })
   assert.equal(reopened.open, true)
   assert.equal(reopened.min_size, 2)
   assert.equal(reopened.max_size, 2)
   assert.equal((await call(f.student, 'get', endpoint)).open, true)
 
-  const a = await assignment(f, { status: 'draft', work_mode: 'group' })
   await call(f.teacher, 'post', '/assignments/' + a.id + '/groups/snapshot', {}, 409)
   await lockGroups(f.teacher, f.course.id, 2, 2)
   await call(

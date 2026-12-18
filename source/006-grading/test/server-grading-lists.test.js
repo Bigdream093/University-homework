@@ -100,11 +100,11 @@ test('teacher pending-review counts exclude test students and test-only groups',
     { name: '测试组', member_ids: [testerId], leader_id: testerId },
     201,
   )
+  await lockGroups('teacher', f.c.id)
   const groupAssignment = await assignment(f.c, {
     work_mode: 'group',
     status: 'draft',
   })
-  await lockGroups('teacher', f.c.id)
   await call('teacher', 'post', '/assignments/' + groupAssignment.id + '/groups/snapshot', {
     group_ids: [realGroup.id, testerGroup.id],
   })

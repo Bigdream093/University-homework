@@ -1,6 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../../../001-identity/web/LoginView.vue'
 import { readSession } from '../../../_shared/web/shared/base/session/userSession.js'
+import {
+  isDesktopWindow,
+  replaceWithIdentityPage,
+} from '../../../_shared/web/shared/base/session/identityNavigation.js'
 
 const routes = [
   { path: '/', redirect: '/login' },
@@ -57,8 +61,19 @@ const router = createRouter({
 })
 
 function guardPageAccess(to) {
-  if (to.meta.public) return true
+  const identityPath = to.path.toLowerCase().replace(/\/+$/, '')
+  if (['/login', '/password'].includes(identityPath) && to.path !== identityPath) {
+    const target = { path: identityPath, query: to.query, hash: to.hash, replace: true }
+    if (isDesktopWindow()) {
+      replaceWithIdentityPage(router, target)
+      return false
+    }
+    return target
+  }
   const user = readSession()?.user
+  if (identityPath === '/help' && to.query.scope !== 'login' && user?.role === 'teacher')
+    return '/teacher/courses'
+  if (to.meta.public) return true
   if (!user) return { path: '/login', query: { redirect: to.fullPath } }
   if (to.meta.role && to.meta.role !== user.role)
     return user.role === 'teacher' ? '/teacher/courses' : '/student/courses'

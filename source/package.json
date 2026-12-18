@@ -1,7 +1,7 @@
 {
   "name": "university-homework",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.1",
   "type": "module",
   "workspaces": [
     "_app/server",
@@ -14,6 +14,10 @@
     "release:manifest": "node ../release/deploy/release-manifest.cjs",
     "test:release": "node --test \"../release/deploy/test/*.test.cjs\" \"../release/deploy/test/*.test.js\"",
     "test:tools": "npm run test:release",
+    "test:core:web": "node _app/test/run-core.mjs web",
+    "test:core:server": "node _app/test/run-core.mjs server",
+    "test:core": "npm run test:core:web && npm run test:core:server && npm run test:browser:core",
+    "test:release:nas-artifact": "node ../release/deploy/verify-nas-package.cjs",
     "verify:backup": "node _app/server/scripts/verify-backup-restore.mjs",
     "build:desktop": "node ../release/deploy/desktop/scripts/build-windows.cjs",
     "start": "npm run start -w university-homework-server",
@@ -21,6 +25,8 @@
     "test:frontend": "npm run lint -w university-homework-web && npm run format:check -w university-homework-web && npm run test -w university-homework-web",
     "verify": "npm run build",
     "test:browser": "npm run build && playwright test --config _app/test/playwright.config.mjs",
+    "test:browser:core": "npm run build -w university-homework-web && playwright test --config _app/test/playwright.config.mjs --grep @core",
+    "test:browser:special": "npm run build -w university-homework-web && playwright test --config _app/test/playwright.config.mjs --grep-invert @core",
     "check:runtime": "node ../release/deploy/check-runtime.cjs",
     "check:shared-boundary": "node _app/test/check-shared-boundary.cjs",
     "build:browser": "node ../release/deploy/desktop/scripts/prepare-browser-release.cjs"

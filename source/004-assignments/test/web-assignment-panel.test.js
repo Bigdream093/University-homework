@@ -50,6 +50,7 @@ test('学生卡片显示摘要和有效截止，并发出选中的作业 ID', as
           title: '场地分析',
           status: 'published',
           assignment_summary: '标注主要交通流线',
+          can_submit: true,
           deadline: '2026-12-02 18:00:00',
           effective_deadline: '2026-12-04 18:00:00',
           total_score: 100,
@@ -64,6 +65,6 @@ test('学生卡片显示摘要和有效截止，并发出选中的作业 ID', as
   const cardHeader = nodes(view.root, 'div').find((node) => node.props.class === 'card-head')
   await click(cardHeader)
   assert.match(textOf(view.root), /作业摘要\s*标注主要交通流线/)
-  await click(button(view, '查看详情并提交 →'))
+  await click(button(view, '去提交 →'))
   assert.deepEqual(opened, [42])
 })

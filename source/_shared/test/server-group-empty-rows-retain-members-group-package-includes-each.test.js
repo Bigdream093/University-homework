@@ -49,7 +49,8 @@ test('group empty rows retain members; group package includes each available his
       break
     }
   assert.ok(end >= 0)
-  assert.equal(zip.body.readUInt16LE(end + 10), 2)
+  // Each version contains the source and its text answer.
+  assert.equal(zip.body.readUInt16LE(end + 10), 4)
   await call('teacher', 'post', '/courses/' + c.id + '/archive')
   const item = submissionItem(first.body.api_base)
   await call('teacher', 'post', `/assignments/${a.id}/grade`, { score: 20, ...item }, 409)

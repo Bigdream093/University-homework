@@ -22,7 +22,8 @@ test('release guards cover assignment edits, deadline clearing, statistics, dupl
   await submissionAction('teacher', 'grade', a.id, submitted.body.api_base, {
     score: 90,
   })
-  await call('teacher', 'put', '/assignments/' + a.id, { total_score: 89 })
+  await call('teacher', 'put', '/assignments/' + a.id, { total_score: 89 }, 409)
+  assert.equal(db.prepare('SELECT total_score FROM assignments WHERE id=?').get(a.id).total_score, 100)
   assert.equal(
     db.prepare('SELECT score FROM submissions WHERE assignment_id=?').get(a.id).score,
     90,

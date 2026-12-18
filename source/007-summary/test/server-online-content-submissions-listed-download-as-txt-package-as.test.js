@@ -1,5 +1,6 @@
 import {
   app,
+  db,
   assert,
   getBinary,
   request,
@@ -9,14 +10,23 @@ import {
 } from '../../_shared/test/_support/submission-packages.js'
 
 test('online-content submissions are listed, download as txt and package as a txt entry', async () => {
-  const { teacherToken, studentToken, assignmentId } = await submissionFixture('append', 'online')
-
-  const online = await request(app)
-    .post(`/api/assignments/${assignmentId}/submit`)
-    .set('Authorization', `Bearer ${studentToken}`)
-    .send({ content: '这是我的在线作答第一版' })
-  assert.equal(online.status, 201)
-  const submissionId = online.body.id
+  const { teacherToken, studentToken, assignmentId } = await submissionFixture('append')
+  db.prepare("UPDATE assignments SET type='online' WHERE id=?").run(assignmentId)
+  await request(app)
+    .post('/api/assignments/' + assignmentId + '/submit')
+    .set('Authorization', 'Bearer ' + studentToken)
+    .send({ content: '文字不能替代源文件' })
+    .expect(400)
+  const uid = db.prepare("SELECT id FROM users WHERE username='20260001'").get().id
+  const content = '这是我的在线作答第一版'
+  const submissionId = db
+    .prepare(
+      "INSERT INTO submissions(assignment_id,student_id,status,submit_count,content) VALUES(?,?,'submitted',1,?)",
+    )
+    .run(assignmentId, uid, content).lastInsertRowid
+  db.prepare(
+    "INSERT INTO submission_history(submission_id,content,file_state,submitted_at) VALUES(?,?,'online',datetime('now'))",
+  ).run(submissionId, content)
 
   const list = await request(app)
     .get(`/api/assignments/${assignmentId}/submissions`)

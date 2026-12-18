@@ -58,17 +58,17 @@ function saveGroup(courseId, user, body, id) {
   const existing = id ? db.prepare('SELECT * FROM course_groups WHERE id=?').get(id) : null
   if (id && !existing) fail(404, '小组不存在')
   const course = courseAccess(existing?.course_id || courseId, user, {
-      write: true,
+      groups: true, write: true,
       teacher: true,
     }),
     memberIds = resolveMembers(body.member_ids, course.id, id || 0),
     leader = idValue(body.leader_id, '组长必须是本组成员')
   if (!memberIds.includes(leader)) fail(400, '组长必须是本组成员')
   const limit = db
-    .prepare('SELECT max_size,state FROM group_formation WHERE course_id=?')
+    .prepare('SELECT max_size FROM group_formation WHERE course_id=?')
     .get(course.id)
   if (limit && memberIds.length > limit.max_size) fail(409, '超过小组人数上限')
-  const reason = textValue(body.reason, '调整原因', LIMITS.plainText, limit?.state === 'locked')
+  const reason = textValue(body.reason, '调整原因', LIMITS.plainText, false)
   const before = existing
     ? {
         name: existing.name,
@@ -123,7 +123,7 @@ export function updateGroup(groupId, user, body) {
 }
 
 export function listCourseGroups(courseId, user) {
-  const course = courseAccess(courseId, user)
+  const course = courseAccess(courseId, user, { groups: true })
   const result = courseGroupsWithMembers(course.id)
   return user.role === 'teacher'
     ? result
@@ -135,13 +135,8 @@ export function removeGroup(groupId, user, changeReason) {
   return db.transaction(() => {
     const group = db.prepare('SELECT * FROM course_groups WHERE id=?').get(idValue(groupId))
     if (!group) fail(404, '小组不存在')
-    courseAccess(group.course_id, user, { write: true })
-    const locked = Boolean(
-      db
-        .prepare("SELECT 1 FROM group_formation WHERE course_id=? AND state='locked'")
-        .get(group.course_id),
-    )
-    const reason = textValue(changeReason, '调整原因', LIMITS.plainText, locked)
+    courseAccess(group.course_id, user, { groups: true, write: true })
+    const reason = textValue(changeReason, '调整原因', LIMITS.plainText, false)
     const members = db
       .prepare('SELECT student_id FROM course_group_members WHERE course_group_id=?')
       .all(group.id)

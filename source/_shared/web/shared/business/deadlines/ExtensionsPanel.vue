@@ -84,9 +84,7 @@ useRefresh(load)
           @click="open()"
           >申请延期</el-button
         >
-        <router-link
-          class="el-button"
-          :to="{ path: '/help', hash: teacher ? '#teacher-extension' : '#student-extension' }"
+        <router-link v-if="!teacher" class="el-button" to="/help#chapter-student-submit"
           ><span>延期规则</span></router-link
         >
       </div>

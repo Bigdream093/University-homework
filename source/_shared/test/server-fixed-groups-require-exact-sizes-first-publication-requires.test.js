@@ -66,3 +66,24 @@ test('fixed groups require exact sizes and a first publication requires the curr
   await call(f.teacher, 'post', publish, {})
   assert.deepEqual(JSON.parse(row('assignments', draft.id).groups_unassigned_json), [])
 })
+
+test('草稿可以切换组织方式，清除草稿快照但保留课程小组，发布后锁定', async () => {
+  const f = await fixture()
+  const group = await call(f.teacher, 'post', '/courses/' + f.course.id + '/groups', {
+    name: '设计组',
+    member_ids: [f.student.id],
+    leader_id: f.student.id,
+  }, 201)
+  await lockGroups(f.teacher, f.course.id)
+  const draft = await assignment(f, { status: 'draft' })
+  const url = '/assignments/' + draft.id
+  await call(f.teacher, 'put', url, { work_mode: 'group' })
+  await call(f.teacher, 'post', url + '/groups/snapshot', {})
+  const snapshots = db.prepare('SELECT count(*) n FROM assignment_groups WHERE assignment_id=?')
+  assert.equal(snapshots.get(draft.id).n, 1)
+  await call(f.teacher, 'put', url, { work_mode: 'individual' })
+  assert.equal(snapshots.get(draft.id).n, 0)
+  assert.equal(row('course_groups', group.id).name, '第 1 组 · 设计组')
+  await call(f.teacher, 'post', url + '/publish')
+  await call(f.teacher, 'put', url, { work_mode: 'group' }, 400)
+})

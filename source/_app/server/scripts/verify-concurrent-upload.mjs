@@ -3,7 +3,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import request from 'supertest'
+import { createHash } from 'node:crypto'
+import {
+  CHUNK_BYTES,
+  ASSIGNMENT_FILE_SIZE_OPTIONS_MB,
+} from '../../../_shared/server/shared/base/limits.js'
 
+const chunked = process.env.LOAD_CHUNKED === '1'
 const students = Number(process.env.LOAD_STUDENTS || 30)
 const fileMb = Number(process.env.LOAD_FILE_MB || 500)
 if (!Number.isSafeInteger(students) || students < 1 || students > 100)
@@ -25,7 +31,7 @@ try {
   db = (await import('../src/database/db.js')).db
   const fixture = path.join(temporaryDirectory, `${fileMb}mb.zip`),
     fd = fs.openSync(fixture, 'w')
-  fs.ftruncateSync(fd, fileMb * 1024 * 1024)
+  if (!chunked) fs.ftruncateSync(fd, fileMb * 1024 * 1024)
   fs.closeSync(fd)
   const bearer = (token) => `Bearer ${token}`
   const teacher = (
@@ -49,7 +55,7 @@ try {
         title: 'Concurrent upload verification',
         assignment_summary: 'Verify that simultaneous file submissions complete independently.',
         status: 'published',
-        max_file_mb: [10, 20, 50, 100, 200, 500, 1024].find((limit) => limit >= fileMb),
+        max_file_mb: ASSIGNMENT_FILE_SIZE_OPTIONS_MB.find((limit) => limit >= fileMb),
         allow_resubmit_count: 0,
       })
       .expect(201)
@@ -85,26 +91,86 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
   })()
+  function stagedFiles() {
+    const directory = path.join(process.env.UPLOAD_DIR, '.staging')
+    const sizes = []
+    try {
+      for (const name of fs.readdirSync(directory, { recursive: true })) {
+        const stat = fs.statSync(path.join(directory, name), { throwIfNoEntry: false })
+        if (stat?.isFile()) sizes.push(stat.size)
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+    return sizes
+  }
   progressTimer = setInterval(() => {
-    const staging = path.join(process.env.UPLOAD_DIR, '.staging')
-    const bytes = fs.existsSync(staging)
-      ? fs
-          .readdirSync(staging)
-          .reduce((sum, name) => sum + fs.statSync(path.join(staging, name)).size, 0)
-      : 0
+    const bytes = stagedFiles().reduce((sum, value) => sum + value, 0)
     console.log(
       `PROGRESS staged_mib=${Math.round(bytes / 1024 / 1024)} rss_mb=${Math.round(process.memoryUsage().rss / 1024 / 1024)}`,
     )
   }, 10_000)
 
+  const size = fileMb * 1024 ** 2
+  const block = chunked ? Buffer.alloc(CHUNK_BYTES, 73) : null
+  const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+  const fullHash = chunked && digest(block)
+  async function submitChunks(token, index) {
+    const auth = bearer(token)
+    const { body: session } = await request(app)
+      .post('/api/upload-sessions')
+      .set('Authorization', auth)
+      .send({
+        kind: 'submission',
+        assignment_id: assignment.id,
+        base_version: 0,
+        files: [{ client_id: 'source', role: 'source', name: 'load-' + index + '.zip', size }],
+      })
+      .expect(201)
+    const url = '/api/upload-sessions/' + session.id
+    for (let offset = 0; offset < size;) {
+      const bytes = block.subarray(0, Math.min(CHUNK_BYTES, size - offset))
+      const end = offset + bytes.length
+      const send = () =>
+        request(app)
+          .put(url + '/files/' + session.files[0].id + '/chunk')
+          .set('Authorization', auth)
+          .set('Content-Type', 'application/octet-stream')
+          .set('Content-Range', 'bytes ' + offset + '-' + (end - 1) + '/' + size)
+          .set('X-Chunk-SHA256', bytes.length === CHUNK_BYTES ? fullHash : digest(bytes))
+          .send(bytes)
+          .expect(200)
+      const result = await send()
+      if (result.body.uploaded_bytes !== end) throw Error('Unexpected chunk offset')
+      if (offset < size / 2 && end >= size / 2) {
+        // Replay one acknowledged chunk as if the response had been lost.
+        if (!(await send()).body.replayed) throw Error('Duplicate chunk not recognized')
+        const status = await request(app).get(url).set('Authorization', auth).expect(200)
+        if (status.body.files[0].uploaded_bytes !== end) throw Error('Incorrect resumed offset')
+      }
+      offset = end
+    }
+    const result = await request(app)
+      .post(url + '/complete')
+      .set('Authorization', auth)
+      .send({})
+      .expect(200)
+    if (!result.body.receipt_no || result.body.submit_count !== 1)
+      throw Error('Missing or duplicate receipt')
+    return result
+  }
   const started = performance.now()
   const jobs = tokens.map((token, index) => {
     const requestStarted = performance.now()
-    return request(app)
-      .post(`/api/assignments/${assignment.id}/submit`)
-      .set('Authorization', bearer(token))
-      .set('Idempotency-Key', `load-submit-${index}`)
-      .attach('file', fixture)
+    return (
+      chunked
+        ? submitChunks(token, index)
+        : request(app)
+            .post(`/api/assignments/${assignment.id}/submit`)
+            .set('Authorization', bearer(token))
+            .set('Idempotency-Key', `load-submit-${index}`)
+            .attach('file', fixture)
+    )
       .then((response) => ({
         status: response.status,
         ms: performance.now() - requestStarted,
@@ -136,14 +202,26 @@ try {
   const receiptCount = db
     .prepare('SELECT count(*) n FROM submission_receipts WHERE assignment_id=?')
     .get(assignment.id).n
-  const failures = results.filter((result) => result.status !== 201)
+  const failures = results.filter((result) => result.status !== (chunked ? 200 : 201))
   if (failures.length || submissionCount !== students || receiptCount !== students)
     process.exitCode = 1
-  const staging = path.join(process.env.UPLOAD_DIR, '.staging')
+  const staging = stagedFiles()
+  if (staging.length) process.exitCode = 1
+  if (chunked) {
+    const { resolveUploadPath } =
+      await import('../../../_shared/server/shared/files/storage/paths.js')
+    for (const row of db
+      .prepare('SELECT file_url FROM submissions WHERE assignment_id=?')
+      .all(assignment.id)) {
+      if (fs.statSync(resolveUploadPath(row.file_url)).size !== size)
+        throw Error('Stored file size mismatch')
+    }
+  }
   console.log(
     JSON.stringify(
       {
         students,
+        chunked,
         file_mb_each: fileMb,
         total_mb: students * fileMb,
         status_counts: statusCounts,
@@ -185,7 +263,7 @@ try {
         receipts: db
           .prepare('SELECT count(*) n FROM submission_receipts WHERE assignment_id=?')
           .get(assignment.id).n,
-        staging_files: fs.existsSync(staging) ? fs.readdirSync(staging).length : 0,
+        staging_files: staging.length,
         failures,
       },
       null,

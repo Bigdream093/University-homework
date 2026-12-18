@@ -1,4 +1,5 @@
-import { validatePublishSnapshot } from './groupSnapshots.js'
+import { scoreLockedSql } from './assignmentList.js'
+import { checkDraftRoster, writeRoster, validatePublishSnapshot } from './groupSnapshots.js'
 import { validateEditorImages } from '../../_shared/server/shared/files/editor/access.js'
 import { contentFormat } from '../../_shared/server/shared/base/content.js'
 import {
@@ -26,7 +27,7 @@ import {
 import { validPreviewCountLimit } from '../../_shared/server/shared/files/fileRules.js'
 
 const FILE_SIZE_OPTION_LABELS = ASSIGNMENT_FILE_SIZE_OPTIONS_MB.map((size) =>
-  size === 1024 ? '1G' : `${size}M`,
+  size === 1024 ? '1 GB' : `${size} MB`,
 )
 const FILE_SIZE_OPTIONS_LABEL = `${FILE_SIZE_OPTION_LABELS.slice(0, -1).join('、')} 或 ${FILE_SIZE_OPTION_LABELS.at(-1)}`
 function assignmentFields(body, current = {}) {
@@ -63,12 +64,12 @@ function assignmentFields(body, current = {}) {
   const workMode = input.work_mode ?? 'individual',
     groupPolicy = input.group_submit_policy ?? 'designated'
   const submissionMode = input.submission_mode ?? 'overwrite',
-    type = input.type ?? 'document'
+    type = 'document'
   if (
     !['individual', 'group'].includes(workMode) ||
     !['designated', 'any'].includes(groupPolicy) ||
     !['overwrite', 'append'].includes(submissionMode) ||
-    !['document', 'online'].includes(type)
+    (body.type !== undefined && body.type !== 'document')
   )
     fail(400, '作业设置无效')
   // 已发布或已有提交的作业冻结个人/分组类型；groups_locked 在发布时置位。
@@ -76,14 +77,17 @@ function assignmentFields(body, current = {}) {
     current.id &&
     (current.status !== 'draft' ||
       current.groups_locked ||
-      db.prepare('SELECT 1 FROM submissions WHERE assignment_id=?').get(current.id))
+      db.prepare('SELECT 1 FROM submissions WHERE assignment_id=?').get(current.id) ||
+      db
+        .prepare(
+          'SELECT 1 FROM group_submissions s JOIN assignment_groups g ON g.id=s.assignment_group_id WHERE g.assignment_id=?',
+        )
+        .get(current.id))
   if (hasSubmissions && workMode !== current.work_mode)
     fail(400, '已发布或已有提交的作业不能改变个人/分组类型')
-  // 后缀名限制仅对文档/文件作业生效；严格格式校验在 parseAllowedExtensions 内完成，其他类型一律不限制。
-  const allowedExtensions =
-    type === 'document' ? parseAllowedExtensions(input.allowed_extensions) : null
+  const allowedExtensions = parseAllowedExtensions(input.allowed_extensions)
   // 预览图要求只约束之后的提交；既有提交按各自历史记录继续展示。
-  const requirePreview = type === 'document' ? Number(Boolean(input.require_preview_image)) : 0
+  const requirePreview = Number(Boolean(input.require_preview_image))
   const previewMax = Number(input.preview_max_count ?? 3)
   if (!validPreviewCountLimit(previewMax)) fail(400, '预览图上限必须是1到10张')
   const format = contentFormat(input.description_format)
@@ -116,7 +120,7 @@ function publishValidatedAssignment(assignment) {
     const groups = db
       .prepare('SELECT * FROM assignment_groups WHERE assignment_id=?')
       .all(assignment.id)
-    if (!groups.length) fail(400, '分组作业必须先配置成员快照')
+    if (!groups.length) fail(400, '请先核对本次作业名单')
     for (const group of groups) {
       const members = db
         .prepare('SELECT student_id FROM assignment_group_members WHERE assignment_group_id=?')
@@ -129,7 +133,7 @@ function publishValidatedAssignment(assignment) {
               "SELECT 1 FROM course_students c JOIN users u ON u.id=c.student_id WHERE c.course_id=? AND c.student_id=? AND u.status='active'",
             )
             .get(assignment.course_id, member.student_id)
-          if (!enrolled) fail(400, '快照成员已退课，请重新配置')
+          if (!enrolled) fail(400, '名单成员已退课，请重新核对')
         }
       if (
         !assignment.groups_locked &&
@@ -154,9 +158,18 @@ function publishValidatedAssignment(assignment) {
 export function createAssignment(courseId, user, body) {
   requireRole(user, 'teacher')
   return db.transaction(() => {
-    const course = courseAccess(courseId, user, { write: true }),
-      fields = assignmentFields(body),
+    const course = courseAccess(courseId, user, {
+        write: true,
+        groups: body.work_mode === 'group',
+      }),
+      source =
+        body.copy_from_id === undefined
+          ? null
+          : assignmentAccess(body.copy_from_id, user, { write: true }),
+      fields = assignmentFields(body, source ? { max_file_mb: source.max_file_mb } : {}),
       status = body.status ?? 'draft'
+    if (source && (source.course_id !== course.id || status !== 'draft'))
+      fail(400, '只能在本课程复制为草稿')
     if (!['draft', 'published'].includes(status)) fail(400, '新作业状态无效')
     validateEditorImages(fields[1], fields[13], user)
     const inserted = db
@@ -170,8 +183,9 @@ export function createAssignment(courseId, user, body) {
         nowText(),
         nowText(),
       ).lastInsertRowid
-    if (status === 'published')
-      publishValidatedAssignment(db.prepare('SELECT * FROM assignments WHERE id=?').get(inserted))
+    const created = db.prepare('SELECT * FROM assignments WHERE id=?').get(inserted)
+    writeRoster(created, user, body)
+    if (status === 'published') publishValidatedAssignment(created)
     return db.prepare('SELECT * FROM assignments WHERE id=?').get(inserted)
   })()
 }
@@ -181,6 +195,16 @@ export function updateAssignment(assignmentId, user, body) {
   return db.transaction(() => {
     const assignment = assignmentAccess(assignmentId, user, { write: true }),
       fields = assignmentFields(body, assignment)
+    checkDraftRoster(assignment, body.draft_group_ids)
+    if (
+      fields[4] !== assignment.total_score &&
+      db.prepare(`SELECT 1 FROM assignments WHERE id=? AND ${scoreLockedSql}`).get(assignment.id)
+    )
+      fail(409, '已有评分记录，不能修改满分。请刷新后核对作业设置。')
+    if (body.work_mode === 'group' && assignment.work_mode !== 'group')
+      courseAccess(assignment.course_id, user, { groups: true })
+    if (assignment.work_mode === 'group' && body.work_mode === 'individual')
+      db.prepare('DELETE FROM assignment_groups WHERE assignment_id=?').run(assignment.id)
     const countsTowardGrade = fields.at(-1)
     if (!countsTowardGrade && assignment.is_final)
       fail(409, '请先在成绩汇总中指定其他期末作业，再取消参与评分')
@@ -200,6 +224,12 @@ export function updateAssignment(assignmentId, user, body) {
           "UPDATE submissions SET status='submitted',graded_at=NULL WHERE status='graded' AND score IS NULL AND assignment_id=?",
         ).run(assignment.id)
     }
+    const updated = db.prepare('SELECT * FROM assignments WHERE id=?').get(assignment.id)
+    writeRoster(updated, user, body)
+    if (body.publish === true) {
+      if (assignment.status !== 'draft') fail(409, '仅草稿可以直接发布')
+      publishValidatedAssignment(updated)
+    }
     const cancelled =
       assignment.deadline && !fields[3]
         ? db
@@ -218,7 +248,9 @@ export function updateAssignment(assignmentId, user, body) {
 export function publishAssignment(assignmentId, user) {
   requireRole(user, 'teacher')
   return db.transaction(() => {
-    publishValidatedAssignment(assignmentAccess(assignmentId, user, { write: true }))
+    const assignment = assignmentAccess(assignmentId, user, { write: true })
+    if (assignment.work_mode === 'group') courseAccess(assignment.course_id, user, { groups: true })
+    publishValidatedAssignment(assignment)
     return { message: '作业已发布' }
   })()
 }

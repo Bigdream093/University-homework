@@ -2,11 +2,17 @@
 
 ## 教师批改规则
 
+批量导入成绩和下载 Excel 模板请进入[007 成绩汇总](007-summary.md)，可从「导入成绩表」窗口或「导出成绩表」右侧菜单下载。提交管理页的下载按钮用于获取学生作业。
+
 教师可从课程页进入「待批改收件箱」，跨课程查找待批改记录，也可从作业卡片点击「查看提交」，查看单项作业的提交和未交情况。个人作业按学生批改，小组作业按本次作业的成员快照查看，提交表同时显示小组固定成员和实际提交人。
 
 提交后进入待批改。参与评分的作业按满分录入分数，关闭「参与评分」的作业可直接确认已阅。教师可选填评语，或填写原因退回。学生可在提交页查看状态、教师评语和退回原因，分数仅在教师端可见。退回后重新提交会再次进入待批改。课程归档后，已有提交和评分可查阅，批改操作只读。学生提交和补交流程见 [005 学生作业提交](005-submissions.md)，课程成绩汇总和 Excel 导出见 [007 成绩汇总与导出](007-summary.md)。
 
 ## 1. 模块功能
+
+工作区支持上一份、下一份、保存后跳过已批改记录，以及同一份作业双图对比。草稿按教师、作业、提交次数和评分版本隔离。教师通过 `PUT /assignments/:id/excellent` 标记优秀，服务端核对归属、提交次数和旧标记。退回和重交均清零，学生响应不含此字段。
+
+「全部提交」和「优秀」支持跨页勾选。选中下载使用 `assignment-package` 的 `ids` 或桌面端 `/package?ids=1,2`，校验选中记录均属于本作业，平铺文件并处理重名。省略 ids 保持原分目录打包，空数组拒绝。优秀名单使用 `excellent-list`，小组逐成员导出。
 
 1. **查看待批改和作业提交**：在收件箱搜索跨课程待批改记录，或在提交管理页按学生、小组和状态查看单项作业。
 2. **查看答案和预览图片**：在评分工作区查看在线作答、必答题和预览图片，下载可用源文件，并在当前浏览器会话中保留该提交记录的批改草稿。
@@ -15,6 +21,8 @@
 5. **打包下载作业文件**：在提交管理页将整项作业仍可用的源文件、答案和图片下载为 ZIP。打包接口也支持按单份提交下载。
 
 ## 2. 界面设计
+
+提交管理和待批改列表使用数据页宽度。长文件名和小组成员名单可悬停查看，列宽不足时在表格内横向滚动。
 
 提交表按业务状态显示颜色。待批改使用信息蓝，已阅或已评分使用绿色，退回待处理使用琥珀色。表格、工作区和预览窗沿用同一套背景和控件样式。
 
@@ -81,6 +89,8 @@
 参与评分的作业通过接口为未交主体记零后，提交表显示「未交·0分」。不参与评分的作业不接收记零请求。
 
 ### 5. 打包下载作业文件
+
+在「全部提交」或「优秀」中勾选记录，点击「一键下载选中作业（份数）」。翻页保留选择，切换筛选条件清空选择。未勾选或列表加载失败时按钮不可用。选中记录的源文件、预览图和在线答案直接放在 ZIP 根目录，同名文件自动编号。
 
 提交管理页右上角的「一键下载全部作业」打包整项作业。ZIP 根目录下每名学生或每个小组各有一层目录，同一主体的多次提交通过文件名区分，例如 `林晓_20260101/第01次_在线作答.txt` 和 `林晓_20260101/第02次_在线作答.txt`。单份个人或小组提交的打包文件直接放在 ZIP 根目录。网页端显示「已交给浏览器下载」，由浏览器接收 ZIP。桌面客户端下载任务显示进度和结果。下载单个源文件时，可点击提交表中的文件名，也可在评分工作区的「源文件」区选择仍可用的版本。
 
@@ -159,7 +169,7 @@ flowchart TD
 **文件关系说明**
 
 1. **打开提交并恢复草稿**　`GradeWorkspace.vue` 的 `initReview()` 根据当前提交状态和操作意图设置查看、评分或退回模式。工作区通过 `draftStorage.js` 读写浏览器会话里的草稿，按教师、作业和提交记录区分。保存成功或主动放弃时清除该份草稿。
-2. **保存评分、确认已阅或退回**　`saveReview()` 按当前操作检查分数或退回原因，再调用 `gradingApi.js`。评分和确认已阅走 `/grade`，单份退回在 `/batch-return` 中发送一个条目。请求带上打开记录时的状态和提交次数。`apiRequest.js` 发送请求，`contracts.js` 校验对应结果。
+2. **保存评分、确认已阅或退回**　`saveReview()` 按当前操作检查分数或退回原因，再调用 `gradingApi.js`。评分和确认已阅走 `/grade`，单份退回在 `/batch-return` 中发送一个条目。请求带上打开记录时的状态、提交次数和评分版本。`apiRequest.js` 发送请求，`contracts.js` 校验对应结果。
 3. **批量退回与保存后继续**　`AssignmentSubmissions.vue` 收集勾选的记录，复用 `buildGradingItem()` 组装条目，发送批量退回请求并显示逐条结果。单份批改保存后，工作区发出 `saved` 事件，提交管理页先刷新列表。如果要继续且工作区没找到下一份，页面调用 `useSubmissionList.js` 的 `findNextPending()` 跨页查找。从 007 成绩表打开时，由成绩汇总页接收同一事件并更新矩阵。
 
 #### 常见文件和功能
@@ -168,7 +178,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | 006 所属 | [GradeWorkspace.vue](../../source/006-grading/web/components/GradeWorkspace.vue) | `initReview()`、`beginEditing()`、`discardDraft()` | 按提交状态切换查看、评分或批阅，以及退回，恢复或放弃草稿。 |
 | 006 所属 | [GradeWorkspace.vue](../../source/006-grading/web/components/GradeWorkspace.vue) | `saveReview()`、`saveAndClose()`、`saveAndNext()` | 按作业设置检查分数，退回时检查原因。成功后通知页面刷新或继续下一份。 |
-| 006 所属 | [gradingApi.js](../../source/006-grading/server/gradingApi.js) | `buildGradingItem()`、`gradeSubmission()`、`returnSubmission()` | 评分和确认已阅发送单条请求。单份退回复用批量退回接口，发送一个条目。请求携带预期状态和提交次数。 |
+| 006 所属 | [gradingApi.js](../../source/006-grading/server/gradingApi.js) | `buildGradingItem()`、`gradeSubmission()`、`returnSubmission()` | 评分和确认已阅发送单条请求。单份退回复用批量退回接口，发送一个条目。请求携带预期状态、提交次数和评分版本。 |
 | 006 所属 | [contracts.js](../../source/006-grading/web/contracts.js) | `validateGradeResult()`、`validateSingleReturnResult()` | 分别检查单条评分结果和单项退回结果。 |
 | 006 所属 | [AssignmentSubmissions.vue](../../source/006-grading/web/AssignmentSubmissions.vue) | `batchReturn()`、`sendBatchReturn()` | 收集勾选的提交，填写统一退回原因并展示逐条结果。 |
 | 006 所属 | [AssignmentSubmissions.vue](../../source/006-grading/web/AssignmentSubmissions.vue)、[useSubmissionList.js](../../source/006-grading/web/behaviors/useSubmissionList.js) | `onWorkspaceSaved()`、`findNextPending()` | 保存后刷新列表，按需跨页定位下一份待批改，跳过测试账号。 |
@@ -314,7 +324,7 @@ flowchart TD
 
 ### 3. 评分、批阅和退回提交
 
-**实现原理**　单份评分和确认已阅共用评分接口，单份退回复用批量退回接口。请求携带打开记录时的状态和提交次数，服务端在事务内核对提交版本。
+**实现原理**　单份评分和确认已阅共用评分接口，单份退回复用批量退回接口。请求携带打开记录时的状态、提交次数和评分版本，服务端在事务内核对提交版本和评分版本。改分或退回已批改记录时须提交 `expected_grade_version`。每次批改、确认已阅或退回都会将 `grade_version` 加一。旧窗口改分返回 409，批量退回按条目报告冲突。
 
 **实现方法**
 
@@ -337,7 +347,7 @@ flowchart TD
 
 **实现方法**
 
-1. 在提交表点击文件名，或在工作区选择可用的源文件版本，`downloadFile()` 发起单文件下载。点击「一键下载全部作业」，`downloadAssignmentZip()` 发起整项 ZIP 下载。
+1. 在提交表点击文件名，或在工作区选择可用的源文件版本，`downloadFile()` 发起单文件下载。点击「一键下载选中作业」调用 `downloadAssignmentZip(selectedRows)`，点击「一键下载全部作业」调用 `downloadAssignmentZip()`，后者不受勾选范围影响。
 2. 网页端通过 `POST /api/downloads/ticket` 申请票据后交给浏览器下载。桌面端通过认证下载入口接收文件，在任务面板查看进度。整项作业走 `GET /api/assignments/:id/package`，单份个人或小组提交可走各自的打包接口。
 3. `packageService.js` 的 `buildEntries()` 整理仍可用的附件、答案和图片，读取不到的附件或图片记入「下载说明.txt」。有有效下载请求编号时，`getOrBuildZip()` 生成或复用缓存文件。其余请求由 `streamZip()` 直接发送压缩流。
 

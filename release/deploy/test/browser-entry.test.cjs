@@ -1,46 +1,21 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const path = require('node:path')
 const test = require('node:test')
-const { runInNewContext } = require('node:vm')
 const { browserEntry } = require('../desktop/scripts/prepare-browser-release.cjs')
 const {
   config,
+  tauriRoot,
   defaultServer,
-  themePath,
-  brandIconPath,
   updateBase,
 } = require('../desktop/scripts/desktop-release-config.cjs')
 
-test('browser entry opens the configured server and supports reset without local storage', () => {
+test('独立 HTML 在同一页直接跳转到固定地址，不渲染连接界面', () => {
   const html = browserEntry()
-  assert.match(html, /value="http:\/\/nas\.local:12345"/)
-  assert.ok(html.includes(fs.readFileSync(themePath, 'utf8')))
-  assert.ok(html.includes('data:image/svg+xml,' + encodeURIComponent(fs.readFileSync(brandIconPath, 'utf8'))))
-  assert.doesNotMatch(html, /__(?:THEME_CSS|BRAND_ICON|DEFAULT_SERVER)__/)
-  const listeners = {}
-  const input = { value: defaultServer, defaultValue: defaultServer }
-  const error = {}
-  const action = (name) => ({ addEventListener: (_, callback) => (listeners[name] = callback) })
-  const nodes = { '#server': input, '#error': error, '#restore': action('restore'), form: action('open') }
-  const navigations = []
-  runInNewContext(html.match(/<script>([\s\S]+)<\/script>/)[1], {
-    URL,
-    document: { querySelector: (selector) => nodes[selector] },
-    location: { assign: (url) => navigations.push(url) },
-    get localStorage() {
-      throw new Error('storage blocked')
-    },
-  })
-  const submit = () => listeners.open({ preventDefault() {} })
-  submit()
-  input.value = 'https://other.example/'
-  submit()
-  input.value = 'https://other.example/teacher/courses'
-  submit()
-  assert.ok(error.textContent)
-  listeners.restore()
-  submit()
-  assert.deepEqual(navigations, [defaultServer, 'https://other.example', defaultServer])
+  assert.match(html, /<meta http-equiv="refresh" content="0;url=http:\/\/nas\.local:12345"\s*\/>/)
+  assert.equal((html.match(/http-equiv="refresh"/g) || []).length, 1)
+  assert.match(html, /<body>\s*<\/body>/)
+  assert.doesNotMatch(html, /<script|<form|<input|<button|target=|localStorage|sessionStorage|window\.|__DEFAULT_SERVER__/i)
 })
 
 test('Windows updater configuration is independent of the HTTP business address', () => {
@@ -51,6 +26,17 @@ test('Windows updater configuration is independent of the HTTP business address'
   assert.equal(updateBase('https://updates.example/course-assistant/win-x64'), 'https://updates.example/course-assistant/win-x64/')
   assert.throws(() => updateBase(defaultServer), /HTTPS/)
   assert.throws(() => updateBase('https://staff:pass@updates.example/'), /HTTPS/)
+})
+
+test('Windows 设置页从相对目录打包，升级时清除旧的开始菜单设置快捷方式', () => {
+  const { buildOverride } = require('../desktop/scripts/build-windows.cjs')
+  const pages = path.join(tauriRoot, 'target', 'fixture', 'local-pages')
+  for (const mode of ['local', 'signed']) {
+    assert.equal(buildOverride({ mode }, pages).build.frontendDist, 'target/fixture/local-pages')
+  }
+  const hooks = fs.readFileSync(path.join(tauriRoot, config.bundle.windows.nsis.installerHooks), 'utf8')
+  assert.doesNotMatch(hooks, /CreateShortCut.*课程助手连接设置/i)
+  assert.match(hooks, /NSIS_HOOK_POSTINSTALL\s+Delete .*课程助手连接设置\.lnk/)
 })
 
 test('本地 Windows 安装验证无需签名配置，正式包仍须启用签名和 HTTPS', () => {

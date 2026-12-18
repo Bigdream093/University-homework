@@ -22,7 +22,9 @@ export async function copyCourse(
     ? db.prepare('SELECT * FROM materials WHERE course_id=? ORDER BY id').all(course.id)
     : []
   const assignments = includeAssignments
-    ? db.prepare('SELECT * FROM assignments WHERE course_id=?').all(course.id)
+    ? db
+        .prepare("SELECT * FROM assignments WHERE course_id=? AND (?=1 OR work_mode<>'group')")
+        .all(course.id, course.group_enabled)
     : []
   const referencedImageIds = new Set(
     assignments
@@ -51,7 +53,7 @@ export async function copyCourse(
         const at = nowText()
         const newCourseId = db
           .prepare(
-            'INSERT INTO courses(name,code,description,teacher_id,semester,daily_ratio,final_ratio,grade_absent_mode,created_at,copied_from_id,course_type) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+            'INSERT INTO courses(name,code,description,teacher_id,semester,daily_ratio,final_ratio,grade_absent_mode,created_at,copied_from_id,course_type,group_enabled) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
           )
           .run(
             name,
@@ -65,6 +67,7 @@ export async function copyCourse(
             at,
             course.id,
             course.course_type,
+            course.group_enabled,
           ).lastInsertRowid
         const directory = path.join(config.uploadDir, 'copies', String(newCourseId))
         if (stagedImages.length || staged.length) fs.mkdirSync(directory, { recursive: true })
@@ -91,7 +94,7 @@ export async function copyCourse(
             newCourseId,
             source.title,
             description,
-            source.type,
+            'document',
             source.total_score,
             source.allow_resubmit_count,
             source.submission_mode,
@@ -106,7 +109,7 @@ export async function copyCourse(
             source.assignment_summary,
             source.counts_toward_grade,
             source.grade_weight,
-            source.is_final,
+            0, // 复制的作业都是草稿，发布后由教师指定期末作业。
             source.sort_order,
             at,
             at,

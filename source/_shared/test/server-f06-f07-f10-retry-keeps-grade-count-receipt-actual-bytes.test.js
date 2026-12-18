@@ -55,6 +55,7 @@ test('F06/F07/F10 retry keeps grade/count/receipt, actual bytes fingerprint, ext
       {
         ...submissionItem(first.body.api_base),
         expected_status: 'graded',
+        expected_grade_version: 1,
         expected_submit_count: 1,
       },
     ],
@@ -64,6 +65,22 @@ test('F06/F07/F10 retry keeps grade/count/receipt, actual bytes fingerprint, ext
   assert.equal(second.body.is_late, 0)
   const r = await call('alice', 'get', first.body.api_base + '/receipts')
   assert.equal(r.length, 2)
+  const versions = await call('alice', 'get', first.body.api_base + '/history')
+  assert.deepEqual(
+    versions.map((v) => v.receipt_no),
+    r.map((v) => v.receipt_no),
+  )
+  assert.deepEqual(
+    versions.map((v) => v.submit_count),
+    [2, 1],
+  )
+  assert.equal(versions[0].effective_deadline, r[0].snapshot.effective_deadline)
+  assert.ok(versions.every((v) => !('file_url' in v) && !('snapshot_json' in v)))
+  db.prepare('DELETE FROM submission_receipts WHERE receipt_no=?').run(r[1].receipt_no)
+  const legacy = await call('alice', 'get', first.body.api_base + '/history')
+  assert.equal(legacy.length, 2)
+  assert.equal(legacy[1].receipt_no, null)
+  assert.equal(legacy[0].receipt_no, r[0].receipt_no)
   assert.equal(r[1].snapshot.is_late, true)
   assert.equal(r[0].snapshot.extension.id, e.id)
   assert.equal(

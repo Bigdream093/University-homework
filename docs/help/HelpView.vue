@@ -8,7 +8,6 @@ const router = useRouter()
 const user = computed(() => (route.query.scope === 'login' ? null : (readSession()?.user ?? null)))
 const selectedRole = ref(route.query.role === 'teacher' ? 'teacher' : 'student')
 const role = computed(() => user.value?.role || selectedRole.value)
-const teacherManual = computed(() => role.value === 'teacher')
 let loadSequence = 0
 function selectRole(value) {
   router.replace({ query: { ...route.query, role: value }, hash: '' })
@@ -79,16 +78,8 @@ onMounted(load)
   <div class="help-page" :class="{ 'login-help-page': !user }">
     <header class="help-header">
       <div>
-        <h1>
-          {{
-            !user
-              ? '登录帮助'
-              : teacherManual
-                ? '课程助手教师端使用说明书'
-                : '课程助手学生端使用说明书'
-          }}
-        </h1>
-        <p v-if="!user" class="help-role">{{ teacherManual ? '教师端' : '学生端' }}</p>
+        <h1>{{ user ? '课程助手学生端使用说明书' : '登录帮助' }}</h1>
+        <p v-if="!user" class="help-role">{{ selectedRole === 'teacher' ? '教师端' : '学生端' }}</p>
       </div>
       <el-button v-if="!user" @click="$router.push('/login')">返回登录</el-button>
     </header>

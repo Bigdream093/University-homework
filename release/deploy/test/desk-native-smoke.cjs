@@ -66,6 +66,17 @@ async function main() {
       response.writeHead(200, { 'Content-Type': 'application/json' })
       return response.end('{"ok":true}')
     }
+    if (request.url === '/api/auth/login') {
+      let data = ''
+      request.on('data', chunk => { data += chunk })
+      request.on('end', () => {
+        const saved = JSON.parse(data)
+        const ok = saved.username === 'native-' + runId && saved.password === 'native-fixture-password'
+        response.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify({ok}))
+      })
+      return
+    }
     if (request.url === '/api/auth/session') {
       response.writeHead(200, { 'Content-Type': 'application/json' })
       return response.end(JSON.stringify({ id: 1, role }))
@@ -143,7 +154,13 @@ async function main() {
   await setup.getByRole('button', { name: '恢复默认地址' }).waitFor()
   await setup.locator('#server-url').fill(serverUrl)
   await setup.locator('#save').click()
-  const page = await until(() => pages().find((candidate) => candidate.url().startsWith(serverUrl)))
+  const page = await until(async () => {
+    const business = pages().find((candidate) => candidate.url().startsWith(serverUrl))
+    if (business) return business
+    const error = await setup.locator('#status.error').textContent({timeout: 200}).catch(() => '')
+    if (error) throw new Error('服务器设置失败：' + error)
+    return null
+  })
   nativePage = page
   page.on('close', () => nativeEvents.push('page-closed'))
   page.on('crash', () => nativeEvents.push('page-crashed'))
@@ -177,8 +194,12 @@ async function main() {
   await page.evaluate((value) => window.kexuDesktop.saveCredentials(value), credential)
   const saved = await page.evaluate(() => window.kexuDesktop.getSavedCredentials())
   assert.equal(saved.available, true)
+  assert.equal(saved.status, 'saved')
   assert.equal(saved.credentials.username, credential.username)
-  assert.equal(saved.credentials.password, credential.password)
+  assert.equal('password' in saved.credentials, false)
+
+  const login = await page.evaluate(name => window.kexuDesktop.loginWithSavedPassword(name), credential.username)
+  assert.deepEqual(login, {status: 200, data: {ok:true}})
 
   alternateServer = http.createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
@@ -198,14 +219,14 @@ async function main() {
   try {
     await switchOrigin(alternateUrl)
     const isolated = await page.evaluate(() => window.kexuDesktop.getSavedCredentials())
-    assert.deepEqual(isolated, { available: true, credentials: null })
+    assert.deepEqual(isolated, { available: true, status: 'empty', credentials: null })
     await page.evaluate((value) => window.kexuDesktop.saveCredentials(value), replacement)
     await switchOrigin(serverUrl)
     assert.deepEqual(await page.evaluate(() => window.kexuDesktop.getSavedCredentials()), saved)
     await page.evaluate((value) => window.kexuDesktop.saveCredentials(value), replacement)
     const latest = await page.evaluate(() => window.kexuDesktop.getSavedCredentials())
     assert.equal(latest.credentials.username, replacement.username)
-    assert.equal(latest.credentials.password, replacement.password)
+    assert.equal('password' in latest.credentials, false)
   } finally {
     try {
       await switchOrigin(alternateUrl)

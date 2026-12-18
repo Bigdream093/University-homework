@@ -50,6 +50,11 @@ export function applyReview(assignment, teacher, item, identity, action, body) {
       (item.expected_status === undefined || item.expected_submit_count === undefined)
     )
       fail(400, '修改已批改记录须提供原状态和提交版本，请刷新后重试')
+    if (
+      (editingExistingGrade || item.expected_grade_version !== undefined) &&
+      item.expected_grade_version !== access.row.grade_version
+    )
+      fail(409, '该作业的评分已发生变化，请刷新后重新核对')
     if (access.row.status !== 'submitted' && !editingExistingGrade)
       fail(409, '当前作业状态不支持此操作，请刷新后重试')
     if (action === 'grade') {
@@ -61,13 +66,16 @@ export function applyReview(assignment, teacher, item, identity, action, body) {
       if (countsTowardGrade && score === null)
         fail(400, `成绩必须在 0 到 ${assignment.total_score} 之间`)
       db.prepare(
-        `UPDATE ${access.table} SET score=?,comment=?,status='graded',returned_reason=NULL,graded_at=? WHERE id=?`,
+        `UPDATE ${access.table} SET grade_version=grade_version+1,score=?,comment=?,status='graded',returned_reason=NULL,graded_at=? WHERE id=?`,
       ).run(score, textValue(body.comment, '评语', LIMITS.comment, false), nowText(), access.row.id)
       return countsTowardGrade ? '批改已保存' : '已确认阅览'
     }
     db.prepare(
-      `UPDATE ${access.table} SET status='returned',returned_reason=?,score=NULL,comment=NULL,graded_at=NULL WHERE id=?`,
+      `UPDATE ${access.table} SET excellent=0,grade_version=grade_version+1,status='returned',returned_reason=?,score=NULL,comment=NULL,graded_at=NULL WHERE id=?`,
     ).run(textValue(body.returned_reason, '退回原因', LIMITS.reason), access.row.id)
+    db.prepare(
+      `UPDATE ${access.history} SET was_returned=1 WHERE id=(SELECT MAX(id) FROM ${access.history} WHERE ${access.foreign}=?)`,
+    ).run(access.row.id)
     return '已退回'
   }
 

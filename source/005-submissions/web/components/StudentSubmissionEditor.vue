@@ -1,21 +1,27 @@
 <script setup>
+import { computed } from 'vue'
 import { clientPolicy } from '../../../_shared/web/shared/base/api/apiRequest.js'
 import FileDropZone from '../../../_shared/web/shared/files/upload/FileDropZone.vue'
 import PreviewImagePicker from '../../../_shared/web/shared/files/upload/PreviewImagePicker.vue'
 
-defineProps({
+const props = defineProps({
+  draftStatus: { type: String, default: '' },
   assignment: { type: Object, required: true },
   submission: { type: Object, default: null },
   questions: { type: Array, default: () => [] },
   answers: { type: Object, default: () => ({}) },
-  content: { type: String, default: '' },
   file: { type: Object, default: null },
   previews: { type: Array, default: () => [] },
   requirePreview: { type: Boolean, default: false },
   previewMax: { type: Number, default: 3 },
   constraints: {
     type: Object,
-    default: () => ({ accept: null, allowedExtensions: [], extensionLabel: '', fileSizeLabel: '' }),
+    default: () => ({
+      accept: null,
+      allowedExtensions: [],
+      extensionLabel: '',
+      fileSizeLabel: '',
+    }),
   },
   checklist: { type: Array, default: () => [] },
   checklistComplete: { type: Boolean, default: true },
@@ -43,35 +49,47 @@ defineProps({
   deadlineView: { type: Object, required: true },
 })
 
+const incomplete = computed(() => props.checklist.filter((item) => !item.ok))
+
 const emit = defineEmits([
-  'update:content',
   'update:file',
   'update:previews',
   'set-answer',
   'cancel-edit',
   'submit',
   'copy-reference',
+  'defer-recovery',
+  'review-recovery',
   'refresh-conflict',
   'pause-upload',
   'cancel-upload',
+  'restart-upload',
 ])
 </script>
 
 <template>
   <div v-if="submission" class="edit-heading">
     <div>
-      <h3>{{ submission.status === 'returned' ? '修改并重新提交' : '修改提交' }}</h3>
+      <h3>
+        {{ submission.status === 'returned' ? '修改并重新提交' : '修改提交' }}
+      </h3>
       <p class="hint">
-        答案已带入。<template v-if="assignment.type !== 'online'">请重新选择源文件。</template>
+        答案已带入。请重新选择源文件。
         <template v-if="requirePreview">请重新选择本次预览图。</template>
       </p>
     </div>
-    <el-button :disabled="submissionLocked || upload.busy" @click="emit('cancel-edit')">
+    <el-button
+      :disabled="submissionLocked || upload.busy || submissionUncertain"
+      @click="emit('cancel-edit')"
+    >
       取消修改
     </el-button>
   </div>
   <h3 v-else>提交作业</h3>
   <p v-if="!canSubmit" class="hint">{{ submissionBlockReason }}</p>
+  <p v-if="draftStatus" class="hint" role="status">
+    {{ draftStatus === 'failed' ? '文字草稿保存失败。请先复制文字备份。' : '文字草稿已保存到本机' }}
+  </p>
   <div v-if="questions.length" class="required-answers">
     <article v-for="(question, index) in questions" :key="question.id" class="required-answer-item">
       <div class="readonly-question">
@@ -93,24 +111,18 @@ const emit = defineEmits([
       />
     </article>
   </div>
-  <el-input
-    v-else-if="assignment.type === 'online'"
-    :model-value="content"
-    :disabled="submissionLocked || submissionUncertain || !canSubmit"
-    type="textarea"
-    :rows="8"
-    placeholder="在此输入作答内容"
-    aria-label="在线作答内容"
-    @update:model-value="emit('update:content', $event)"
-  />
-  <template v-if="assignment.type !== 'online'">
+  <template v-if="assignment">
     <p class="hint" style="margin: 0 0 6px">
-      <b>{{ assignment.required_answer ? '②' : '①' }} 文件区域</b>（源文件）
+      <b class="upload-field-title"
+        >{{ assignment.required_answer ? '②' : '①' }} 作业源文件 <small>必选</small></b
+      >请选择完整的作业文件，供老师下载和批改。
     </p>
     <FileDropZone
       :model-value="file"
       :disabled="submissionLocked || submissionUncertain || !canSubmit"
       :accept="constraints.accept"
+      :max-bytes="constraints.maxBytes"
+      placeholder="选择作业源文件"
       @update:model-value="emit('update:file', $event)"
     >
       <span v-if="constraints.allowedExtensions.length" class="upload-dropzone__tag">
@@ -121,7 +133,7 @@ const emit = defineEmits([
         支持文档、图片、视频、设计源文件和压缩包
       </span>
       <span class="upload-dropzone__note">
-        提交后自动命名为：{{
+        无需手动改名，提交后系统将自动命名为{{
           assignment.work_mode === 'group'
             ? '第1组.组名.扩展名（未命名：第1组.扩展名）'
             : '姓名_学号.扩展名'
@@ -130,7 +142,9 @@ const emit = defineEmits([
     </FileDropZone>
     <template v-if="requirePreview">
       <p class="hint" style="margin: 16px 0 6px">
-        <b>{{ assignment.required_answer ? '③' : '②' }} 图片区域</b>（预览图，老师评分时直接查看）
+        <b class="upload-field-title"
+          >{{ assignment.required_answer ? '③' : '②' }} 作业预览图 <small>必选</small></b
+        >请添加展示作业成果的图片，老师会按排列顺序查看和评分。
       </p>
       <PreviewImagePicker
         :model-value="previews"
@@ -148,9 +162,10 @@ const emit = defineEmits([
     aria-label="提交检查"
   >
     <b>提交检查</b>
-    <ul>
-      <li v-for="(item, index) in checklist" :key="index" :class="item.ok ? 'is-ok' : 'is-pending'">
-        <span aria-hidden="true">{{ item.ok ? '✓' : '×' }}</span>
+    <p v-if="checklistComplete" class="hint">✓ 已满足提交要求</p>
+    <ul v-else>
+      <li v-for="(item, index) in incomplete" :key="index" class="is-pending">
+        <span aria-hidden="true">×</span>
         {{ item.text }}
       </li>
     </ul>
@@ -167,7 +182,7 @@ const emit = defineEmits([
     <p style="margin: 0 0 8px">原因分类：{{ submissionState.category }}</p>
     <p style="margin: 0 0 8px">{{ submissionState.message }}</p>
     <p v-if="submissionState.kind === 'uncertain'" style="margin: 0 0 8px">
-      服务器可能已经保存。请先查询或重试同一份内容，确认结果后再继续修改。
+      服务器可能已经保存。可以查询原回执，或先返回课程、稍后确认；不会重新上传。
     </p>
     <div v-if="submissionState.reference" class="hint" style="margin: 0 0 8px">
       问题编号：<code>{{ submissionState.reference }}</code>
@@ -180,9 +195,29 @@ const emit = defineEmits([
       @click="emit('refresh-conflict')"
       >获取最新状态</el-button
     >
-    <el-button v-else size="small" type="primary" @click="emit('submit')">
+    <el-button
+      v-else
+      size="small"
+      type="primary"
+      :disabled="submissionLocked"
+      @click="emit('submit')"
+    >
       {{ submissionState.kind === 'uncertain' ? '查询服务器结果' : '按当前内容重试' }}
     </el-button>
+    <el-button
+      v-if="submissionUncertain && submissionState.canReview"
+      size="small"
+      :disabled="submissionLocked"
+      @click="emit('review-recovery')"
+      >核对提交记录</el-button
+    >
+    <el-button
+      v-if="submissionUncertain"
+      size="small"
+      :disabled="submissionLocked"
+      @click="emit('defer-recovery')"
+      >稍后确认，返回课程</el-button
+    >
   </el-alert>
 
   <div v-if="upload.state" style="margin: 14px 0 4px">
@@ -190,14 +225,25 @@ const emit = defineEmits([
     <p class="hint" style="margin: 6px 0 0">
       已传 {{ (upload.loaded / 1024 / 1024).toFixed(1) }} MB /
       {{ upload.total ? (upload.total / 1024 / 1024).toFixed(1) + ' MB' : '总大小待确认' }}
+      <span v-if="upload.estimate"> · {{ upload.estimate }}</span>
     </p>
-    <p role="status" style="margin: 4px 0 0">{{ upload.state }}</p>
+    <p role="status" class="transfer-status" :class="upload.canRestart ? 'failed' : upload.phase">
+      {{ upload.state }}
+    </p>
     <el-button
       v-if="upload.canPause"
       size="small"
       style="margin-top: 8px"
       @click="emit('pause-upload')"
       >暂停</el-button
+    >
+    <el-button
+      v-if="upload.canRestart"
+      :disabled="submissionLocked || !canSubmit || !checklistComplete"
+      size="small"
+      style="margin-top: 8px"
+      @click="emit('restart-upload')"
+      >重新上传</el-button
     >
     <el-button
       v-if="upload.canCancel"
@@ -209,40 +255,60 @@ const emit = defineEmits([
       >取消上传</el-button
     >
   </div>
-  <el-button
-    :type="submissionState.kind !== 'idle' ? 'default' : 'primary'"
-    size="large"
-    style="width: 100%; margin-top: 16px"
-    :loading="loading || confirming"
-    :disabled="
-      submissionLocked || submissionState.kind !== 'idle' || !canSubmit || !checklistComplete
+  <p
+    v-if="
+      file &&
+      checklistComplete &&
+      !submissionLocked &&
+      canSubmit &&
+      submissionState.kind === 'idle' &&
+      ['idle', 'cancelled'].includes(upload.phase)
     "
-    @click="emit('submit')"
+    class="hint"
+    style="margin: 12px 0 0"
   >
-    {{
-      submissionState.kind !== 'idle'
-        ? '请按上方提示处理'
-        : upload.phase === 'paused'
-          ? '继续上传'
-          : ['failed', 'uncertain'].includes(upload.phase)
-            ? '查询 / 重试'
-            : submission
-              ? submission.status === 'returned'
-                ? '确认重新提交'
-                : deadlineView.kind === 'late'
-                  ? '确认修改并迟交'
-                  : '确认提交修改'
-              : deadlineView.kind === 'late'
-                ? '仍要迟交'
-                : '确认提交'
-    }}
-  </el-button>
-  <p class="hint">
-    提交时间和迟交状态以服务器记录为准。断网或刷新后重新选择相同文件，可从已上传位置继续。
+    文件已选择，尚未提交。请点击下方按钮提交，收到回执才算完成。
   </p>
+  <div class="submit-footer">
+    <el-button
+      :type="submissionState.kind !== 'idle' ? 'default' : 'primary'"
+      size="large"
+      style="width: 100%; margin-top: 16px"
+      :loading="loading || confirming"
+      :disabled="
+        submissionLocked || submissionState.kind !== 'idle' || !canSubmit || !checklistComplete
+      "
+      @click="emit('submit')"
+    >
+      {{
+        submissionState.kind !== 'idle'
+          ? '请按上方提示处理'
+          : upload.phase === 'paused'
+            ? '继续上传'
+            : ['failed', 'uncertain'].includes(upload.phase)
+              ? '查询 / 重试'
+              : submission
+                ? submission.status === 'returned'
+                  ? '确认重新提交'
+                  : deadlineView.kind === 'late'
+                    ? '确认修改并迟交'
+                    : '确认提交修改'
+                : deadlineView.kind === 'late'
+                  ? '仍要迟交'
+                  : '确认提交'
+      }}
+    </el-button>
+  </div>
 </template>
 
 <style scoped>
+.submit-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-bottom: 10px;
+  background: var(--color-surface, white);
+}
 .submit-checklist {
   margin-top: 14px;
   border: 1px solid var(--color-warning-border);
@@ -317,5 +383,17 @@ const emit = defineEmits([
   display: block;
   margin: 10px 0 6px;
   font-weight: 600;
+}
+@media (max-height: 640px) {
+  .submit-footer {
+    padding-bottom: 4px;
+  }
+  .required-answer-item :deep(textarea) {
+    scroll-margin-bottom: 90px;
+  }
+  .edit-heading {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
 }
 </style>

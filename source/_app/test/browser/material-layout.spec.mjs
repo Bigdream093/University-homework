@@ -121,6 +121,69 @@ test('资料可临时移到顶部，师生共享顺序，并可查看上传表�
   })
 })
 
+test('04 窄屏和宽屏均能下载同一份学习资料', { tag: '@core' }, async ({ page, request }) => {
+  const teacher = await loginActor(request, 'teacher')
+  const headers = { Authorization: `Bearer ${teacher.token}` }
+  const courseResponse = await request.post('/api/courses', {
+    headers,
+    data: { name: '学生资料下载' },
+  })
+  expect(courseResponse.status()).toBe(201)
+  const course = await courseResponse.json()
+  const username = 'material-core-' + Date.now()
+  expect(
+    (
+      await request.post(`/api/courses/${course.id}/students`, {
+        headers,
+        data: { username, name: '资料下载学生' },
+      })
+    ).status(),
+  ).toBe(201)
+  const filename = '规划很长很长的参考资料与图纸说明.pdf'
+  const content = Buffer.from('sample fixture download bytes')
+  expect(
+    (
+      await request.post(`/api/courses/${course.id}/materials`, {
+        headers,
+        multipart: {
+          title: '空间规划参考资料',
+          file: { name: filename, mimeType: 'application/pdf', buffer: content },
+        },
+      })
+    ).status(),
+  ).toBe(201)
+  const student = await loginActor(request, username)
+  await page.addInitScript((actor) => {
+    localStorage.setItem('hw_session', JSON.stringify({ token: actor.token, user: actor.user }))
+  }, student)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/student/courses/${course.id}`)
+  await page.getByRole('tab', { name: '学习资料', exact: true }).click()
+  const panel = page.getByRole('tabpanel', { name: '学习资料', exact: true })
+  const cards = panel.getByRole('list', { name: '学习资料列表' })
+  const rows = panel.locator('.el-table__body-wrapper tbody tr')
+  const narrowButton = cards.getByRole('button', { name: '下载 空间规划参考资料' })
+  async function download(button) {
+    await expect(button).toBeInViewport()
+    const pending = page.waitForEvent('download')
+    await button.click()
+    const download = await pending
+    expect(download.suggestedFilename()).toBe(filename)
+    expect(await download.failure()).toBeNull()
+    const stream = await download.createReadStream()
+    const data = []
+    for await (const chunk of stream) data.push(chunk)
+    expect(Buffer.concat(data)).toEqual(content)
+  }
+  await expect(cards.getByRole('listitem')).toHaveCount(1)
+  await expect(rows).toHaveCount(0)
+  await download(narrowButton)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await expect(cards).toHaveCount(0)
+  await expect(rows).toHaveCount(1)
+  await download(rows.getByRole('button', { name: '下载', exact: true }))
+})
+
 test('Windows 下载记录保留移走或删除的文件，定位时重新检查状态', async ({ page, request }) => {
   const teacher = await loginActor(request, 'teacher')
   const response = await request.post('/api/courses', {
@@ -135,9 +198,16 @@ test('Windows 下载记录保留移走或删除的文件，定位时重新检查
       listCompletedDownloads: async () => [
         { requestId: 'a', fileName: '已移走.pdf', completedAt: 1000, status: 'missing' },
         { requestId: 'b', fileName: '成绩汇总.xlsx', completedAt: 1000, status: 'available' },
+        {
+          requestId: 'numbered',
+          fileName: '成绩汇总 (2).xlsx',
+          completedAt: 1000,
+          status: 'available',
+        },
         { requestId: 'c', fileName: '外接硬盘.zip', completedAt: 1000, status: 'unavailable' },
       ],
-      openCompletedDownloadFolder: async () => ({ status: 'missing' }),
+      openCompletedDownloadFolder: async (id) =>
+        id === 'numbered' ? { status: 'available', location: 'folder' } : { status: 'missing' },
     }
   }, teacher)
   await page.goto(`/teacher/courses/${course.id}`)
@@ -156,4 +226,11 @@ test('Windows 下载记录保留移走或删除的文件，定位时重新检查
   await locate.click()
   await expect(excel).toContainText('文件已移动或删除')
   await expect(locate).toBeDisabled()
+
+  const copy = dialog.getByRole('row').filter({ hasText: '成绩汇总 (2).xlsx' })
+  const copyLocate = copy.getByRole('button', { name: '在文件夹中显示' })
+  await copyLocate.click()
+  await expect(page.getByText('未能选中文件，已打开实际保存文件夹', { exact: true })).toBeVisible()
+  await expect(copy).toContainText('已下载')
+  await expect(copyLocate).toBeEnabled()
 })

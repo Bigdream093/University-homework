@@ -68,9 +68,7 @@ test('多道必答题目逐题校验，保存规范快照，修改发布后的�
     .get('/api' + first.api_base + '/file')
     .set('Authorization', 'Bearer ' + (await login('teacher')))
   assert.equal(downloaded.status, 200, downloaded.text)
-  assert.match(downloaded.text, /请按小时填写。/)
-  assert.match(downloaded.text, /先分析，再绘图。/)
-  assert.doesNotMatch(downloaded.text, /required-answers|"version"/)
+  assert.equal(downloaded.text, 'source')
   await submissionAction('teacher', 'grade', a.id, first.api_base, {
     score: 90,
     comment: '完成',

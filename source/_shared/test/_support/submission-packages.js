@@ -79,7 +79,7 @@ async function makeCourse(token) {
   const res = await request(app)
     .post('/api/courses')
     .set('Authorization', `Bearer ${token}`)
-    .send({ name: `打包测试-${Date.now()}`, code: 'PKG' })
+    .send({ name: `打包测试-${Date.now()}`, group_enabled: true, code: 'PKG' })
   assert.equal(res.status, 201)
   return res.body.id
 }

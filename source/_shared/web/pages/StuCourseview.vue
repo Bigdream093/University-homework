@@ -1,18 +1,24 @@
 <script setup>
-import { computed, markRaw, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, markRaw, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../shared/base/api/apiRequest.js'
 import {
+  pendingAssignment,
   pickReminderAssignment,
+  studentAssignmentAction,
   formatRemainingTime,
   getDeadlineState,
 } from '../shared/base/time/deadline.js'
 import LoadErrorRetry from '../shared/ui/list/LoadErrorRetry.vue'
 import { useRefresh } from '../shared/ui/list/useRefresh.js'
 import CourseAssignmentsPanel from '../../../004-assignments/web/CourseAssignmentsPanel.vue'
-import CourseGroups from '../../../003-groups/web/CourseGroups.vue'
-import CourseNotices from '../../../008-notices/web/CourseNotices.vue'
-import CourseMaterials from '../../../009-materials/web/CourseMaterials.vue'
+const CourseGroups = defineAsyncComponent(() => import('../../../003-groups/web/CourseGroups.vue'))
+const CourseNotices = defineAsyncComponent(
+  () => import('../../../008-notices/web/CourseNotices.vue'),
+)
+const CourseMaterials = defineAsyncComponent(
+  () => import('../../../009-materials/web/CourseMaterials.vue'),
+)
 import { useDraggableTabs } from '../shared/ui/interaction/useDraggableTabs.js'
 import { useServerClock } from '../shared/base/time/useServerClock.js'
 import { useAsyncList } from '../shared/ui/list/useAsyncList.js'
@@ -21,7 +27,12 @@ const route = useRoute()
 const router = useRouter()
 const course = ref({})
 const items = ref([])
+const loadedCourseId = ref(null)
+const courseId = computed(() => String(route.params.id ?? ''))
+const currentCourseReady = computed(() => loadedCourseId.value === courseId.value)
 const tab = ref('assignments')
+const visitedTabs = ref(new Set(['assignments']))
+watch(tab, (name) => visitedTabs.value.add(name))
 const tabsRoot = ref(null)
 const tabDefs = ref([
   { label: '通知', name: 'notices', component: markRaw(CourseNotices) },
@@ -31,24 +42,28 @@ const tabDefs = ref([
 ])
 const temporary = computed(() => course.value.course_type === 'temporary')
 const visibleTabs = computed(() =>
-  temporary.value
-    ? tabDefs.value.filter((def) => ['assignments', 'groups'].includes(def.name))
-    : tabDefs.value,
+  (currentCourseReady.value ? tabDefs.value : []).filter(({ name }) => {
+    if (name === 'groups') return Boolean(course.value.group_enabled)
+    return !temporary.value || name === 'assignments'
+  }),
 )
+watch(visibleTabs, (tabs) => {
+  if (!tabs.some(({ name }) => name === tab.value)) tab.value = 'assignments'
+})
 useDraggableTabs(tabsRoot, tabDefs, 'student-course', visibleTabs)
 const unread = ref(0)
+const groupActions = ref(0)
 const { currentTime, syncServerTime } = useServerClock()
 const {
   loading,
-  loaded,
   loadError,
   load: loadCourses,
 } = useAsyncList(
   async (signal) => {
-    const courseId = route.params.id
+    const requestedId = courseId.value
     const [courseResponse, assignmentResponse] = await Promise.all([
-      api.get(`/courses/${courseId}`, { signal }),
-      api.get(`/courses/${courseId}/assignments`, { signal }),
+      api.get(`/courses/${requestedId}`, { signal }),
+      api.get(`/courses/${requestedId}/assignments`, { signal }),
     ])
     if (
       !courseResponse.data ||
@@ -57,27 +72,49 @@ const {
       !Array.isArray(assignmentResponse.data)
     )
       throw new Error('课程或作业列表的响应格式无效')
-    return { course: courseResponse.data, items: assignmentResponse.data }
+    return { courseId: requestedId, course: courseResponse.data, items: assignmentResponse.data }
   },
   {
     onLoaded: (result) => {
+      if (result.courseId !== courseId.value) return
       course.value = result.course
       unread.value = result.course.unread_notice_count || 0
       items.value = result.items
+      groupActions.value = Number(result.course.pending_group_action_count) || 0
+      loadedCourseId.value = result.courseId
       syncServerTime(items.value[0]?.server_now)
     },
   },
 )
-useRefresh(loadCourses)
-watch(
-  () => route.params.id,
-  () => loadCourses(),
-)
+useRefresh(loadCourses, { minInterval: 12000 })
+watch(courseId, () => {
+  loadedCourseId.value = null
+  course.value = {}
+  items.value = []
+  unread.value = 0
+  groupActions.value = 0
+  tab.value = 'assignments'
+  visitedTabs.value = new Set(['assignments'])
+  loadCourses()
+})
 
 function submissionStatus(assignment) {
   if (assignment.not_assigned) return '未安排参与'
+  if (
+    assignment.status === 'published' &&
+    !assignment.submission_status &&
+    assignment.work_mode === 'group' &&
+    !assignment.can_submit
+  )
+    return '由组员提交'
+  if (
+    pendingAssignment(assignment) &&
+    !assignment.submission_status &&
+    deadlines.value.get(assignment.id)?.kind === 'late'
+  )
+    return '逾期未交'
   const status = assignment.submission_status
-    ? { submitted: '待批改', graded: '已批改', returned: '退回重做' }[assignment.submission_status]
+    ? { submitted: '已提交', graded: '已批改', returned: '退回重做' }[assignment.submission_status]
     : '待提交'
   return assignment.status === 'closed' ? `已关闭 · ${status}` : status
 }
@@ -98,20 +135,38 @@ const deadlines = computed(
 const closestDueAssignment = computed(() => pickReminderAssignment(items.value, currentTime.value))
 const closestDueState = computed(() => deadlines.value.get(closestDueAssignment.value?.id))
 const reminderTime = computed(() => formatRemainingTime(closestDueState.value))
+const reminderAction = computed(() =>
+  closestDueAssignment.value
+    ? studentAssignmentAction(closestDueAssignment.value, closestDueState.value?.kind)
+    : '',
+)
 const reminderDeadline = computed(() => {
   const value = closestDueAssignment.value?.effective_deadline || ''
   return value.length === 19 && value.endsWith(':00') ? value.slice(0, 16) : value
 })
 function openSubmissionPage(assignmentId) {
-  router.push(`/student/assignments/${assignmentId}`)
+  if (currentCourseReady.value) router.push(`/student/assignments/${assignmentId}`)
 }
 function setUnreadCount(count) {
   unread.value = course.value.status === 'active' ? Number(count) || 0 : 0
 }
+function setGroupActionCount(count, sourceCourseId) {
+  if (
+    currentCourseReady.value &&
+    String(sourceCourseId) === courseId.value &&
+    course.value.status === 'active'
+  )
+    groupActions.value = Number(count) || 0
+}
+function tabLabel(def) {
+  const count =
+    def.name === 'notices' ? unread.value : def.name === 'groups' ? groupActions.value : 0
+  return count ? def.label + '（' + count + '）' : def.label
+}
 </script>
 
 <template>
-  <div>
+  <div :class="{ 'data-page': tab === 'materials' }">
     <div class="page-head">
       <div>
         <el-button text @click="router.push('/student/courses')">← 我的课程</el-button>
@@ -119,62 +174,66 @@ function setUnreadCount(count) {
           {{ course.name || '课程作业' }}
           {{ course.status === 'archived' ? '（已归档）' : '' }}
         </h1>
-        <p v-if="loaded && course.semester">{{ course.semester }}</p>
+        <p v-if="currentCourseReady && course.semester">{{ course.semester }}</p>
       </div>
     </div>
 
     <LoadErrorRetry v-if="loadError" :message="loadError" @retry="loadCourses" />
-    <div v-if="loading && !loaded" class="panel empty">正在加载课程作业…</div>
+    <div v-if="loading && !currentCourseReady" class="panel empty">正在加载课程作业…</div>
 
-    <section v-if="loaded && !loadError" class="deadline-reminder" aria-label="作业截止提醒">
+    <section
+      v-if="currentCourseReady && !loadError"
+      class="deadline-reminder"
+      aria-label="作业截止提醒"
+    >
       <template v-if="closestDueAssignment">
         <div>
-          <p class="reminder-label">
-            {{
-              ['submitted', 'graded'].includes(closestDueAssignment.submission_status)
-                ? '最近截止作业'
-                : '最近待交作业'
-            }}
-          </p>
+          <p class="reminder-label">最近待交作业</p>
           <h2 class="reminder-title">{{ closestDueAssignment.title }}</h2>
           <p class="reminder-status">{{ submissionStatus(closestDueAssignment) }}</p>
         </div>
         <div>
           <p class="reminder-label">截止时间</p>
           <time
+            v-if="closestDueAssignment.effective_deadline"
             class="reminder-date"
             :datetime="closestDueAssignment.effective_deadline.replace(' ', 'T') + '+08:00'"
             >{{ reminderDeadline }}</time
           >
+          <span v-else>不限时间</span>
         </div>
         <div class="reminder-actions">
-          <span class="badge" :class="closestDueState?.kind">{{ reminderTime }}</span>
+          <span v-if="reminderTime" class="badge" :class="closestDueState?.kind">{{
+            reminderTime
+          }}</span>
           <el-button type="primary" @click="openSubmissionPage(closestDueAssignment.id)"
-            >查看作业 →</el-button
+            >{{ reminderAction }} →</el-button
           >
         </div>
       </template>
-      <p v-else class="reminder-label">暂无截止时间</p>
+      <p v-else class="reminder-label">
+        {{
+          items.some(pendingAssignment)
+            ? '暂无即将截止的作业，请查看下方待交任务'
+            : '当前没有待交作业'
+        }}
+      </p>
     </section>
 
-    <div ref="tabsRoot">
-      <el-tabs
-        v-model="tab"
-        class="section-tabs"
-        :class="{ 'student-materials-active': tab === 'materials' }"
-      >
+    <div v-show="currentCourseReady" ref="tabsRoot">
+      <el-tabs v-model="tab" class="section-tabs">
         <el-tab-pane
           v-for="def in visibleTabs"
           :key="def.name"
-          :label="def.name === 'notices' && unread ? def.label + '（' + unread + '）' : def.label"
+          :label="tabLabel(def)"
           :name="def.name"
           lazy
         >
-          <div v-if="def.name === 'notices'" class="panel">
+          <div v-if="def.name === 'notices' && visitedTabs.has('notices')" class="panel">
             <component
               :is="def.component"
-              v-if="tab === 'notices'"
               mode="student"
+              :active="tab === 'notices'"
               :key="`notices-${route.params.id}`"
               :course-id="route.params.id"
               @unread-count="setUnreadCount"
@@ -184,21 +243,26 @@ function setUnreadCount(count) {
             :is="def.component"
             v-else-if="def.name === 'assignments'"
             mode="student"
+            :key="route.params.id"
             :assignments="items"
+            :nearest-id="closestDueAssignment?.id"
             :course="course"
-            :loaded="loaded"
+            :loaded="currentCourseReady"
             :submission-status="submissionStatus"
             :deadlines="deadlines"
             @open-assignment="openSubmissionPage"
           />
           <component
             :is="def.component"
-            v-else-if="def.name === 'groups' && tab === 'groups'"
+            v-else-if="def.name === 'groups' && visitedTabs.has('groups')"
+            :active="tab === 'groups'"
+            @changed="loadCourses"
+            @pending-count="setGroupActionCount"
             :key="route.params.id"
             :course-id="route.params.id"
             :readonly="course.status === 'archived'"
           />
-          <div v-else-if="def.name === 'materials'" class="panel student-materials-panel">
+          <div v-else-if="def.name === 'materials' && visitedTabs.has('materials')" class="panel">
             <component
               :is="def.component"
               mode="student"
@@ -268,16 +332,6 @@ function setUnreadCount(count) {
   color: var(--color-danger-fg);
   background: var(--color-danger-bg);
 }
-:global(.student-materials-panel) {
-  position: relative;
-  left: 50%;
-  width: min(1800px, calc(100vw - 32px));
-  max-width: none;
-  transform: translateX(-50%);
-}
-:global(.section-tabs.student-materials-active .el-tabs__content) {
-  overflow: visible;
-}
 @media (max-width: 800px) {
   .deadline-reminder {
     grid-template-columns: minmax(0, 1fr);
@@ -291,10 +345,6 @@ function setUnreadCount(count) {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-  }
-  :global(.student-materials-panel) {
-    width: calc(100vw - 24px);
-    padding: 12px;
   }
 }
 </style>

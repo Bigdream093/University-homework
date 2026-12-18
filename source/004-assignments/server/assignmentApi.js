@@ -2,7 +2,12 @@ import { Router } from 'express'
 import { auth } from '../../_shared/server/shared/base/requireAuth.js'
 import { teacherOnly } from '../../_shared/server/shared/base/roles.js'
 import { listCourseAssignments } from './assignmentList.js'
-import { listGroupSnapshots, setGroupSubmitter, saveGroupSnapshot } from './groupSnapshots.js'
+import {
+  assignmentRoster,
+  listGroupSnapshots,
+  setGroupSubmitter,
+  saveGroupSnapshot,
+} from './groupSnapshots.js'
 import {
   createAssignment,
   updateAssignment,
@@ -20,6 +25,9 @@ import { LIMITS } from '../../_shared/server/shared/base/limits.js'
 import { assignmentView } from '../../_shared/server/shared/business/responseViews.js'
 
 const router = Router()
+router.get('/courses/:id/assignment-roster', auth, teacherOnly, (req, res) =>
+  res.json(assignmentRoster(req.params.id, req.user)),
+)
 router.post('/courses/:id/required-questions/validate', auth, teacherOnly, (req, res) => {
   courseAccess(req.params.id, req.user, { write: true, teacher: true })
   if (!Array.isArray(req.body.questions)) fail(400, '题目清单无效')

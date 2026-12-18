@@ -30,8 +30,8 @@ test('teacher services reject wrong roles, foreign owners and archived course wr
     a = await assignment(f),
     g = await group(f),
     e = await extension(f, a)
-  const grouped = await assignment(f, { work_mode: 'group', status: 'draft' })
   await lockGroups(f.teacher, f.course.id)
+  const grouped = await assignment(f, { work_mode: 'group', status: 'draft' })
   saveGroupSnapshot(grouped.id, f.teacher, [g.id])
   const snapshot = db
     .prepare('SELECT id FROM assignment_groups WHERE assignment_id=?')

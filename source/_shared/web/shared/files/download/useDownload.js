@@ -128,7 +128,8 @@ export function useDownload() {
 
   async function openFolder(id) {
     try {
-      await window.mohenDesktop.openDownloadFolder(id)
+      const result = await window.mohenDesktop.openDownloadFolder(id)
+      if (result?.location === 'folder') ElMessage.warning('未能选中文件，已打开实际保存文件夹')
     } catch (error) {
       ElMessage.error(messageOf(error))
     }

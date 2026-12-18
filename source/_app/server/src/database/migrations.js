@@ -437,4 +437,41 @@ export function migrate(db) {
     `)
     recordMigration(version)
   }).immediate()
+  db.transaction(() => {
+    const version = '2026-12-course-group-enabled'
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=?').get(version)) return
+    column('courses', 'group_enabled', 'INTEGER NOT NULL DEFAULT 0 CHECK (group_enabled IN (0,1))')
+    db.exec(`
+      UPDATE courses SET group_enabled=1 WHERE id IN (
+        SELECT course_id FROM assignments WHERE work_mode='group'
+        UNION SELECT course_id FROM course_groups
+        UNION SELECT course_id FROM group_formation
+      )
+    `)
+    recordMigration(version)
+  }).immediate()
+  db.transaction(() => {
+    const version = '2026-12-grade-version-and-copied-drafts'
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=?').get(version)) return
+    for (const table of ['submissions', 'group_submissions'])
+      column(table, 'grade_version', 'INTEGER NOT NULL DEFAULT 0')
+    db.exec(`
+      UPDATE assignments SET is_final=0 WHERE status='draft' AND is_final=1
+        AND course_id IN (SELECT id FROM courses WHERE copied_from_id IS NOT NULL)
+    `)
+    recordMigration(version)
+  }).immediate()
+  db.transaction(() => {
+    const version = '2026-12-submission-excellence-and-returns'
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=?').get(version)) return
+    for (const table of ['submissions','group_submissions']) {
+      column(table,'excellent','INTEGER NOT NULL DEFAULT 0 CHECK(excellent IN (0,1))')
+      const owner = table.slice(0,-1)
+      column(owner+'_history','was_returned','INTEGER NOT NULL DEFAULT 0')
+      db.exec(`UPDATE ${owner}_history SET was_returned=1 WHERE id IN (
+        SELECT max(h.id) FROM ${owner}_history h JOIN ${table} s ON s.id=h.${owner}_id
+        WHERE s.status='returned' GROUP BY s.id)`)
+    }
+    recordMigration(version)
+  }).immediate()
 }

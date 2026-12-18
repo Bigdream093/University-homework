@@ -6,12 +6,12 @@ export const PREVIEW_EXTENSIONS = ['jpg', 'jpeg', 'png']
 export const CHUNK_BYTES = 8 * 1024 * 1024
 export const EDITOR_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 export const EDITOR_IMAGE_MAX_PIXELS = 40_000_000
-export const DEFAULT_ASSIGNMENT_FILE_MAX_MB = 200
+export const DEFAULT_ASSIGNMENT_FILE_MAX_MB = 250
 export const ASSIGNMENT_FILE_SIZE_OPTIONS_MB = [
   10,
-  20,
-  50,
-  100,
+  30,
+  80,
+  150,
   DEFAULT_ASSIGNMENT_FILE_MAX_MB,
   500,
   1024,

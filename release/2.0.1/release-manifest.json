@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "product": "课程助手",
+  "source": {
+    "version": "2.0.1",
+    "scope": "service",
+    "source_sha256": "57f6d28bb6e1b17346d3170515d77f7672c418e852ce1fdbeb2cf8a2cd681371",
+    "source_files": 234,
+    "built_at": "2026-12-18T14:11:00.790Z"
+  },
+  "desktop": {
+    "version": "2.0.1",
+    "scope": "desktop",
+    "source_sha256": "c971224791f8bd9cec7a56bfd097dd8508f3c56c9a4d2a28a7914ed7f82f838e",
+    "source_files": 45,
+    "built_at": "2026-12-18T14:15:18.283Z"
+  },
+  "delivery": "selected-components",
+  "targets": [
+    "server",
+    "desktop-win-manual",
+    "browser"
+  ],
+  "components": {
+    "server": {
+      "version": "2.0.1",
+      "status": "included"
+    },
+    "desktop-win": {
+      "version": "2.0.1",
+      "status": "not-built"
+    },
+    "browser": {
+      "version": "2.0.1",
+      "status": "included"
+    },
+    "desktop-win-manual": {
+      "version": "2.0.1",
+      "status": "included"
+    }
+  },
+  "compatibility": {
+    "status": "not-verified",
+    "evidence": []
+  },
+  "validation": {
+    "nas": "isolated-reimport-and-startup-passed",
+    "installed_desktop_upgrade": "not tested",
+    "native_desktop_login": "see previous revision / current Chrome identity regression"
+  },
+  "files": [
+    {
+      "path": ".env.example",
+      "bytes": 215,
+      "sha256": "fd332d1bb3fe2817d141cfb5336139f755aee4fbf157e29ff21e97ce79aa43dd"
+    },
+    {
+      "path": "DEPLOYMENT-VALIDATION.json",
+      "bytes": 6614,
+      "sha256": "e62d0bf3fdc0eb0e6b53620ff67ed245064d6e67202f310431828f54896f75e7"
+    },
+    {
+      "path": "NAS部署说明.txt",
+      "bytes": 1291,
+      "sha256": "c79122e3699cba569f6c0c7b4fd4563a9ce5e90a9a8889b15cbd3bdef6ffbeb1"
+    },
+    {
+      "path": "course-assistant-2.0.1-linux-amd64.tar",
+      "bytes": 105792000,
+      "sha256": "131750ebfa3390d6bfbd136a305d8f769c4d777ebe6af34d1f3314cdcd9f8f88"
+    },
+    {
+      "path": "course-assistant-2.0.1-nas-build.zip",
+      "bytes": 480730,
+      "sha256": "fc53712156a25c29cc93a104f5f7dc9a5707ad75d413b7911788195ce4089dcc"
+    },
+    {
+      "path": "course-assistant-2.0.1-web.zip",
+      "bytes": 631980,
+      "sha256": "f2573d77424a99d47c82e1f26154b35eddae52685271672dd7376abd8ed21442"
+    },
+    {
+      "path": "docker-compose.yml",
+      "bytes": 1158,
+      "sha256": "5498e253e21127e484f2b115fcf42c34859820827aecc2d56043d996b40ebe43"
+    },
+    {
+      "path": "nas-deploy/phase1-validate.yaml",
+      "bytes": 1094,
+      "sha256": "98169ec1edf78f49e914f26cc89ab1832dd57916ce3d9140ee50fc445eb657d7"
+    },
+    {
+      "path": "发布说明.md",
+      "bytes": 3288,
+      "sha256": "ca60bd35a1c46ebeeb6324b7bdf93106576395f14caa09a7ac47d177f32115ae"
+    },
+    {
+      "path": "课程助手-Setup-2.0.1.exe",
+      "bytes": 3763210,
+      "sha256": "f70d3354417d4a3cef2695147f453d53f37e359017f8bc42ff6c6d455f150700"
+    },
+    {
+      "path": "课程助手-浏览器版.html",
+      "bytes": 218,
+      "sha256": "62637bb5f15c1ac03bcd6e066a1a876efde1820d8721af54c279a0d160255ea6"
+    },
+    {
+      "path": "重置教师密码.sh",
+      "bytes": 337,
+      "sha256": "c8f8a98e256bea5e6899d42b3d0453e7d63c4e45c45ac564c5bf893d46f341b9"
+    }
+  ],
+  "nas_offline_revision": {
+    "artifact": "course-assistant-2.0.1-linux-amd64.tar",
+    "source": {
+      "version": "2.0.1",
+      "scope": "service",
+      "source_sha256": "069ce80612dc4409890bd4f407f048ad27bb3bf9c4f245431fee600fa780c433",
+      "source_files": 234,
+      "built_at": "2026-12-18T14:47:43.048Z"
+    },
+    "tag": "course-assistant:2.0.1",
+    "image_config": "sha256:7b7d9d560800ba8f44e6e42613569aaeb6642bc99ece8f7ec2c7cd993b655edf"
+  }
+}

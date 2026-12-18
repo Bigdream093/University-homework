@@ -9,6 +9,7 @@ import {
   idValue,
 } from '../../_shared/server/shared/business/access.js'
 import {
+  submissionAccess,
   listAbsenceMarks,
   listAssignmentRows,
   listStudentRows,
@@ -17,7 +18,54 @@ import { LIMITS, boundedInt } from '../../_shared/server/shared/base/limits.js'
 import { mergeAbsenceMarks, summarizeRows } from '../../007-summary/server/stats.js'
 import { applyReview, batchErrorText, parseTarget } from './gradingService.js'
 import { isRegularStudentSql } from '../../_shared/server/shared/business/memberRules.js'
+import { createWorkbook, sendWorkbook, styledWorksheet } from '../../_shared/server/shared/files/workbook.js'
 const router = Router()
+export async function sendExcellentList(res, assignment) {
+  const workbook = createWorkbook()
+  const sheet = styledWorksheet(workbook, '优秀作业', [
+    { header: '学号', key: 'username', width: 20 },
+    { header: '姓名', key: 'name', width: 18 },
+    { header: '小组', key: 'group', width: 24 },
+    { header: '源文件', key: 'file', width: 42 },
+  ])
+  for (const row of listAssignmentRows(assignment)) {
+    if (!row.excellent) continue
+    for (const member of row.members || [row])
+      sheet.addRow({
+        username: member.username,
+        name: member.name,
+        group: row.members ? row.name : '',
+        file: row.display_file_name || row.file_name,
+      })
+  }
+  await sendWorkbook(res, workbook, assignment.title + '-优秀作业名单.xlsx')
+}
+
+router.get('/assignments/:id/excellent-list', auth, teacherOnly, (req, res) =>
+  sendExcellentList(res, assignmentAccess(req.params.id, req.user)),
+)
+
+router.put('/assignments/:id/excellent', auth, teacherOnly, (req, res) => {
+  const a = assignmentAccess(req.params.id, req.user, { write: true })
+  const item = req.body
+  const group = a.work_mode === 'group'
+  if (typeof item.excellent !== 'boolean' || item.kind !== (group ? 'group' : 'individual'))
+    fail(400, '优秀标记参数无效')
+  const { row, table } = submissionAccess(idValue(item.id), req.user, group, true)
+  if (row.assignment_id !== a.id) fail(400, '提交记录不属于当前作业')
+  const changed = db
+    .prepare(
+      `UPDATE ${table} SET excellent=? WHERE id=? AND submit_count=? AND excellent=? AND status<>'returned'`,
+    )
+    .run(
+      Number(item.excellent),
+      row.id,
+      idValue(item.expected_submit_count),
+      Number(!item.excellent),
+    )
+  if (!changed.changes) fail(409, '提交记录或优秀标记已变化，请刷新后重试')
+  res.json({ excellent: Number(item.excellent) })
+})
 
 router.get('/assignments/:id/submissions', auth, teacherOnly, (req, res) => {
   const assignment = assignmentAccess(req.params.id, req.user),
@@ -41,7 +89,10 @@ router.get('/assignments/:id/submissions', auth, teacherOnly, (req, res) => {
     )
   const statusFilter = req.query.status
   const lateOnly = statusFilter === 'late' || req.query.late === '1' || req.query.late === 'true'
-  if (statusFilter === 'unsubmitted') rows = rows.filter((row) => !row.id)
+  summary.counts.excellent = allRows.filter((r) => r.excellent).length
+  if (statusFilter === 'excellent') rows = rows.filter((r) => r.id && r.excellent)
+  else if (statusFilter === 'all') rows = rows.filter((r) => r.id)
+  else if (statusFilter === 'unsubmitted') rows = rows.filter((row) => !row.id)
   else if (statusFilter === 'missingPreview')
     rows = rows.filter((row) => row.id && !(row.preview_count > 0))
   else if (statusFilter && statusFilter !== 'late')

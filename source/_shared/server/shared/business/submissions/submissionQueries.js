@@ -12,14 +12,15 @@ import { readJsonObject } from '../../base/readJson.js'
 
 export { assignmentGroupMembers }
 
-export function currentSubmission(assignment, subject, studentId) {
+export function currentSubmission(assignment, subject, studentId, summary = false) {
+  const columns = summary ? 'submit_count,status' : '*'
   if (subject.not_assigned) return null
   if (subject.group)
     return db
-      .prepare('SELECT * FROM group_submissions WHERE assignment_group_id=?')
+      .prepare(`SELECT ${columns} FROM group_submissions WHERE assignment_group_id=?`)
       .get(subject.group.id)
   return db
-    .prepare('SELECT * FROM submissions WHERE assignment_id=? AND student_id=?')
+    .prepare(`SELECT ${columns} FROM submissions WHERE assignment_id=? AND student_id=?`)
     .get(assignment.id, studentId)
 }
 
@@ -46,7 +47,14 @@ export function studentContext(
 
 export function studentView(row) {
   if (!row) return null
-  const { score: _score, graded_at: _graded_at, file_url: _file_url, ...safe } = row
+  const {
+    score: _score,
+    grade_version: _gradeVersion,
+    excellent: _excellent,
+    graded_at: _graded_at,
+    file_url: _file_url,
+    ...safe
+  } = row
   const actor = row.submitted_by
     ? db.prepare('SELECT name,username FROM users WHERE id=?').get(row.submitted_by)
     : null
@@ -84,14 +92,41 @@ export function submissionAccess(id, user, group = false, write = false, authori
     foreign: storage.historyOwner,
   }
 }
+function currentFileState(row) {
+  return row.file_state === 'available' && !resolveUploadPath(row.file_url, { mustExist: true })
+    ? 'missing'
+    : row.file_state
+}
 export function historyRows(id, group = false) {
-  const { historyTable, historyOwner } = submissionTables(group)
+  const { historyTable, historyOwner, receiptHistory } = submissionTables(group)
+  // 必须保留没有回执的旧版本。个人与小组的历史 ID 各自独立。
   return db
     .prepare(
-      `SELECT id,content,answer_question,file_name,file_size,file_type,file_state,is_late,submitted_at${group ? ',submitted_by' : ''} FROM ${historyTable} WHERE ${historyOwner}=? ORDER BY id DESC`,
+      `
+    SELECT h.id,h.was_returned,h.content,h.answer_question,h.file_name,h.file_size,h.file_type,h.file_state,
+      h.file_url,h.is_late,h.submitted_at${group ? ',h.submitted_by' : ''},r.receipt_no,r.snapshot_json
+    FROM ${historyTable} h
+    LEFT JOIN submission_receipts r ON r.${receiptHistory}=h.id
+    WHERE h.${historyOwner}=? ORDER BY h.id DESC
+  `,
     )
     .all(id)
-    .map((row) => submissionView(row))
+    .map((entry) => {
+      const { file_url, snapshot_json, ...row } = entry
+      const snapshot = row.receipt_no
+        ? receiptSnapshot({ receipt_no: row.receipt_no, snapshot_json })
+        : null
+      return submissionView({
+        ...row,
+        file_state: currentFileState({ file_url, file_state: row.file_state }),
+        submit_count: snapshot?.submit_count,
+        effective_deadline: snapshot ? (snapshot.effective_deadline ?? null) : undefined,
+        preview_count: snapshot?.preview_count,
+        ...(group
+          ? { submitted_by_name: snapshot?.student?.name, group_name: snapshot?.group?.name }
+          : {}),
+      })
+    })
 }
 function receiptSnapshot(receipt) {
   const snapshot = readJsonObject(receipt.snapshot_json)
@@ -104,18 +139,26 @@ export function recoverSubmissionResult(session, sourceKey) {
   for (const group of [false, true]) {
     const { ownerTable, historyTable, historyOwner, receiptHistory } = submissionTables(group)
     const actorColumn = group ? 'h.submitted_by' : 's.student_id'
-    const row = db.prepare(`
+    const row = db
+      .prepare(
+        `
       SELECT s.*, r.receipt_no, r.snapshot_json
       FROM submission_receipts r
       JOIN ${historyTable} h ON h.id=r.${receiptHistory}
       JOIN ${ownerTable} s ON s.id=h.${historyOwner}
       WHERE r.assignment_id=? AND ${actorColumn}=? AND h.file_url=? AND s.file_url=? AND s.submit_count=?
-    `).get(session.assignment_id, session.actor_id, sourceKey, sourceKey, session.base_version + 1)
+    `,
+      )
+      .get(session.assignment_id, session.actor_id, sourceKey, sourceKey, session.base_version + 1)
     if (!row) continue
     const { snapshot_json: snapshotJson, ...submission } = row
     const snapshot = readJsonObject(snapshotJson)
     if (snapshot)
-      return studentView({ ...submission, preview_count: snapshot.preview_count, kind: group ? 'group' : 'individual' })
+      return studentView({
+        ...submission,
+        preview_count: snapshot.preview_count,
+        kind: group ? 'group' : 'individual',
+      })
   }
   return null
 }
@@ -134,11 +177,7 @@ export function receipts(id, group = false) {
       receipt_no: receipt.receipt_no,
       created_at: receipt.created_at,
       snapshot: receiptSnapshot(receipt),
-      current_file_state:
-        receipt.file_state === 'available' &&
-        !resolveUploadPath(receipt.file_url, { mustExist: true })
-          ? 'missing'
-          : receipt.file_state,
+      current_file_state: currentFileState(receipt),
     }))
 }
 function addTeacherDetails(rows, group = false, includeDetails = true) {
@@ -222,7 +261,7 @@ export function listAssignmentRows(assignment, { includeDetails = true } = {}) {
   const group = assignment.work_mode === 'group'
   const submissionColumns = includeDetails
     ? 's.*'
-    : 's.id,s.status,s.score,s.comment,s.returned_reason,s.is_late,s.submit_count,s.submitted_at'
+    : 's.id,s.status,s.grade_version,s.score,s.comment,s.returned_reason,s.is_late,s.submit_count,s.submitted_at'
   const rows = group
     ? db
         .prepare(

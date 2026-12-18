@@ -15,7 +15,7 @@ test('成绩试算与平均分配由服务端执行，不写入配置、权重�
     await call(teacher, 'post', '/courses/' + course.id + '/assignments').send({
       assignment_summary: '作业任务说明',
       title: '平时作业',
-      type: 'online',
+      type: 'document',
       status: 'published',
       total_score: 100,
     })
@@ -24,7 +24,7 @@ test('成绩试算与平均分配由服务端执行，不写入配置、权重�
     await call(teacher, 'post', '/courses/' + course.id + '/assignments').send({
       assignment_summary: '作业任务说明',
       title: '期末作业',
-      type: 'online',
+      type: 'document',
       status: 'published',
       total_score: 50,
     })
@@ -66,7 +66,22 @@ test('成绩试算与平均分配由服务端执行，不写入配置、权重�
     .send({ ...body, daily_ratio: 50 })
     .expect(200)
   assert.equal(mismatch.body.weights_match, false)
-  assert.deepEqual(mismatch.body.students, [])
+  assert.deepEqual(mismatch.body.students.find((s) => s.id === uid).scores, {
+    daily_score: null,
+    final_score: 80,
+    total_score: null,
+    daily_provisional: false,
+  })
+  const changeFinal = await call(teacher, 'post', '/courses/' + course.id + '/grade-preview')
+    .send({ ...body, final_assignment_id: a.id })
+    .expect(200)
+  assert.equal(changeFinal.body.weights_match, false)
+  assert.deepEqual(changeFinal.body.students.find((s) => s.id === uid).scores, {
+    daily_score: null,
+    final_score: 100,
+    total_score: null,
+    daily_provisional: false,
+  })
   const distributed = await call(teacher, 'post', '/courses/' + course.id + '/grade-preview')
     .send({ ...body, distribute: true, daily_ratio: 1 })
     .expect(200)

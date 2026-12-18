@@ -49,7 +49,7 @@ function previews(rows, group) {
   return result
 }
 
-function buildEntries(rows, group, withOwnerFolder) {
+function buildEntries(rows, group, withOwnerFolder, flat = false) {
   const images = previews(rows, group),
     versions = new Map(),
     ownerFolders = new Map(),
@@ -79,13 +79,18 @@ function buildEntries(rows, group, withOwnerFolder) {
       ownerFolders.set(row.submission_id, folder + '/')
     }
     const owner = ownerFolders.get(row.submission_id) ?? ''
-    const prefix = `${owner}第${String(version).padStart(2, '0')}次_`
+    const label = group ? safeName(row.name) : safeName(row.username) + '-' + safeName(row.name)
+    const prefix = flat ? label + '_' : `${owner}第${String(version).padStart(2, '0')}次_`
     if (row.file_url) {
       const file = resolveUploadPath(row.file_url, { mustExist: true })
       if (file)
         entries.push({
           name: unique(
-            prefix + '附件_' + cleanLegacyTimelinessSuffix(row.file_name || path.basename(file)),
+            flat
+              ? label + path.extname(safeName(row.file_name || path.basename(file)))
+              : prefix +
+                  '附件_' +
+                  cleanLegacyTimelinessSuffix(row.file_name || path.basename(file)),
           ),
           path: file,
         })
@@ -163,7 +168,13 @@ async function sendZip(entries, name, res, signature) {
   await streamZip(entries, res)
 }
 
-export async function sendAssignmentZip(assignmentId, teacherId, res) {
+export function selectionIds(ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.some((id) => !Number.isSafeInteger(id) || id <= 0))
+    fail(400, '请选择有效的作业记录')
+  return [...new Set(ids)]
+}
+
+export async function sendAssignmentZip(assignmentId, teacherId, res, selected) {
   const assignment = db
     .prepare(
       'SELECT a.* FROM assignments a JOIN courses c ON c.id=a.course_id WHERE a.id=? AND c.teacher_id=?',
@@ -171,8 +182,26 @@ export async function sendAssignmentZip(assignmentId, teacherId, res) {
     .get(assignmentId, teacherId)
   if (!assignment) fail(404, '作业不存在')
   const group = assignment.work_mode === 'group'
+  const rows = histories({ assignmentId, group })
+  if (selected !== undefined) {
+    const ids = new Set(selectionIds(selected))
+    const chosen = rows.filter((r) => ids.has(r.submission_id))
+    if (new Set(chosen.map((r) => r.submission_id)).size !== ids.size)
+      fail(409, '选中记录已变化或文件不可用，请刷新后重新选择')
+    return sendZip(
+      buildEntries(chosen, group, false, true),
+      assignment.title + '-选中作业.zip',
+      res,
+      'selection:' +
+        assignment.id +
+        ':' +
+        teacherId +
+        ':' +
+        chosen.map((r) => r.history_id).join(','),
+    )
+  }
   await sendZip(
-    buildEntries(histories({ assignmentId, group }), group, true),
+    buildEntries(rows, group, true),
     `${assignment.title}-全部作业.zip`,
     res,
     `assignment:${assignment.id}:teacher:${teacherId}`,

@@ -5,7 +5,7 @@ import { applyPreviewTicket } from '../../../_shared/web/shared/files/preview/im
 import { validateSubmissionPage } from '../listContract.js'
 import { createDebouncedTask } from '../../../_shared/web/shared/ui/interaction/debounce.js'
 
-const filters = new Set(['unsubmitted', 'submitted', 'returned', 'graded'])
+const filters = new Set(['excellent', 'all', 'unsubmitted', 'submitted', 'returned', 'graded'])
 const emptyCounts = {
   all: 0,
   unsubmitted: 0,
@@ -109,6 +109,13 @@ export function useSubmissionList(route) {
       const { data } = await api.get(endpoint, { params })
       if (sequence !== loadSequence || String(route.params.id) !== String(assignmentId)) return
       const result = validateSubmissionPage(data)
+      const last = Math.max(1, Math.ceil(result.total / result.page_size))
+      if (result.page > last) {
+        syncingPage = true
+        page.value = last
+        syncingPage = false
+        return loadSubmissions()
+      }
       allRows.value = result.rows
       total.value = result.total
       syncingPage = true
@@ -165,21 +172,49 @@ export function useSubmissionList(route) {
     return redeemPreviewTickets(loadSequence, previews)
   }
 
-  async function findNextPending(currentRow) {
+  async function showPage(target) {
+    syncingPage = true
+    page.value = target
+    syncingPage = false
+    await loadSubmissions()
+  }
+  async function matchingRows(status) {
+    const search = keyword.value.trim()
+    const late = lateOnly.value
+    const initial = filter.value
     const assignmentId = String(route.params.id)
     const candidates = []
     let currentPage = 1,
       pageCount = 1
     while (currentPage <= pageCount) {
       const { data } = await api.get(`/assignments/${assignmentId}/submissions`, {
-        params: { status: 'submitted', page: currentPage, page_size: 200 },
+        params: {
+          status,
+          page: currentPage,
+          page_size: 200,
+          ...(search ? { keyword: search } : {}),
+          ...(late ? { late: 1 } : {}),
+        },
       })
       const result = validateSubmissionPage(data)
       candidates.push(...result.rows.filter((row) => !row.is_test_student))
       pageCount = Math.ceil(result.total / result.page_size)
       currentPage += 1
     }
-    if (String(route.params.id) !== assignmentId) return null
+    if (
+      String(route.params.id) !== assignmentId ||
+      initial !== filter.value ||
+      search !== keyword.value.trim() ||
+      late !== lateOnly.value
+    )
+      return []
+    return candidates
+  }
+  async function findNextPending(currentRow) {
+    const rows = await matchingRows(
+      ['excellent', 'all'].includes(filter.value) ? filter.value : 'submitted',
+    )
+    const candidates = rows.filter((r) => r.status === 'submitted' && r.id !== currentRow.id)
     const currentSubmittedAt = String(currentRow?.submitted_at || '')
     candidates.sort((left, right) =>
       String(left.submitted_at || '').localeCompare(String(right.submitted_at || '')),
@@ -191,6 +226,10 @@ export function useSubmissionList(route) {
       }) ||
       candidates[0] ||
       null
+    if (next) {
+      const target = Math.floor(rows.indexOf(next) / pageSize.value) + 1
+      if (target !== page.value) await showPage(target)
+    }
     return next
   }
 
@@ -199,7 +238,7 @@ export function useSubmissionList(route) {
     ([status, late, search, , size], [oldStatus, oldLate, oldSearch, , oldSize]) => {
       if (syncingPage || disposed) return
       searchPending ||= search !== oldSearch
-      if (['unsubmitted', 'returned'].includes(status) && late) {
+      if (!['submitted', 'graded'].includes(status) && late) {
         lateOnly.value = false
         return
       }
@@ -243,6 +282,8 @@ export function useSubmissionList(route) {
     loadPageData,
     loadSubmissions,
     refreshPreviewTickets,
+    showPage,
+    matchingRows,
     findNextPending,
   }
 }

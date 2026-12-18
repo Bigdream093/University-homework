@@ -2,14 +2,20 @@ import { randomUUID } from 'node:crypto'
 import { db } from '../../../../../_app/server/src/database/db.js'
 import { DEFAULT_ASSIGNMENT_FILE_MAX_MB } from '../../base/limits.js'
 import { nowText, isLate } from '../../base/time.js'
-import { fileExtension, individualSubmissionFileName, safeName } from '../../files/fileRules.js'
 import { assignmentAccess, subjectFor, fail } from '../access.js'
 import { getEffectiveDeadline } from '../assignmentDeadlines.js'
 import { queueCleanup } from '../../files/storage/service.js'
 import { assignmentGroupMembers, currentSubmission } from './submissionQueries.js'
 import { answerInput, requiredAnswerError } from './requiredAnswers.js'
 import { submissionTables } from './submissionTables.js'
-import { fileSizeAllowed, previewCountAllowed } from '../../files/fileRules.js'
+import {
+  allowedUploadName,
+  fileExtension,
+  individualSubmissionFileName,
+  safeName,
+  fileSizeAllowed,
+  previewCountAllowed,
+} from '../../files/fileRules.js'
 import { placeholders } from '../../../../../_app/server/src/database/sql.js'
 import { resubmissionRule } from './submitPermissions.js'
 
@@ -28,6 +34,17 @@ function submissionGroupName(group) {
   return name ? prefix + '.' + name : prefix
 }
 
+export function checkSubmissionMode(assignment, expectedMode, baseVersion) {
+  if (
+    Number(baseVersion) > 0 &&
+    expectedMode != null &&
+    expectedMode !== assignment.submission_mode
+  )
+    fail(409, '教师已修改重交方式。请获取最新状态，核对覆盖或追加方式后重新提交。', {
+      publicCode: 'SUBMISSION_VERSION_CONFLICT',
+    })
+}
+
 export function saveSubmission({
   assignment,
   studentId,
@@ -36,6 +53,7 @@ export function saveSubmission({
   content,
   answerQuestion = '',
   baseVersion,
+  expectedMode,
   afterSave,
 }) {
   const result = db.transaction(() => {
@@ -47,6 +65,7 @@ export function saveSubmission({
       write: true,
     })
     if (currentAssignment.status !== 'published') fail(400, '作业当前不可提交')
+    checkSubmissionMode(currentAssignment, expectedMode, baseVersion)
     content = answerInput(currentAssignment.required_answer, content)
     if (String(answerQuestion ?? '') !== (currentAssignment.required_answer || ''))
       fail(409, '作业必答题目已更新，请刷新页面后确认答案')
@@ -87,17 +106,18 @@ export function saveSubmission({
     const answer = String(content ?? '').trim()
     const answerError = requiredAnswerError(currentAssignment.required_answer, answer)
     if (answerError) fail(400, answerError)
-    if (!file && !answer) fail(400, '请上传文件或填写在线作答内容')
-    // 文件类作业必须携带文件：否则一段文字就会在覆盖模式下顶掉并删除已提交的文件。
-    if (currentAssignment.type !== 'online' && !file) fail(400, '本作业需要上传文件提交')
+    if (!file) fail(400, '本作业需要上传文件提交')
     if (
-      file &&
+      !allowedUploadName(file.originalname, {
+        extensions: currentAssignment.allowed_extensions?.split(',') || null,
+      })
+    )
+      fail(400, '源文件格式不符合当前作业要求')
+    if (
       !fileSizeAllowed(file.size, currentAssignment.max_file_mb ?? DEFAULT_ASSIGNMENT_FILE_MAX_MB)
     )
       fail(413, '文件超过本作业大小限制')
     // 预览图规则：要求时必交且数量 1..N；未要求时不接受。
-    if (currentAssignment.type === 'online' && previews.length)
-      fail(400, '在线作答作业不接受预览图')
     const max = Number(currentAssignment.preview_max_count)
     if (
       !previewCountAllowed(previews.length, {
@@ -113,20 +133,20 @@ export function saveSubmission({
     const at = nowText(),
       deadline = getEffectiveDeadline(currentAssignment, subject),
       late = isLate(deadline.deadline, at)
-    const extension = file ? fileExtension(file.originalname) : ''
+    const extension = fileExtension(file.originalname)
     let name = null
-    if (file && group) {
+    if (group) {
       const stem = safeName(submissionGroupName(subject.group).replace(/[\\/]/g, '_'))
       name = extension ? stem + '.' + extension : stem
-    } else if (file) name = individualSubmissionFileName(student, extension)
+    } else name = individualSubmissionFileName(student, extension)
     // 库内只保存相对存储键；file.path 仅供本次请求内的文件系统操作使用。
     const values = [
       answer || null,
       currentAssignment.required_answer || null,
-      file?.storageKey || null,
+      file.storageKey,
       name,
-      file?.size ?? null,
-      file ? extension : null,
+      file.size,
+      extension,
     ]
     let id = current?.id
     if (current) {
@@ -158,7 +178,7 @@ export function saveSubmission({
           ).run(at, ...oldPreviews.map((row) => row.id))
       }
       db.prepare(
-        `UPDATE ${table} SET content=?,answer_question=?,file_url=?,file_name=?,file_size=?,file_type=?,submit_count=submit_count+1,resubmit_count=resubmit_count+?,status='submitted',score=NULL,comment=NULL,returned_reason=NULL,is_late=?,submitted_at=?,graded_at=NULL${group ? ',submitted_by=?' : ''} WHERE id=?`,
+        `UPDATE ${table} SET excellent=0,content=?,answer_question=?,file_url=?,file_name=?,file_size=?,file_type=?,submit_count=submit_count+1,resubmit_count=resubmit_count+?,status='submitted',score=NULL,comment=NULL,returned_reason=NULL,is_late=?,submitted_at=?,graded_at=NULL${group ? ',submitted_by=?' : ''} WHERE id=?`,
       ).run(...values, isVoluntaryResubmission ? 1 : 0, late, at, ...(group ? [studentId] : []), id)
     } else {
       const sql = group
@@ -178,7 +198,7 @@ export function saveSubmission({
       .prepare(
         `INSERT INTO ${historyTable}(${foreign},content,answer_question,file_url,file_name,file_size,file_type,file_state,is_late,submitted_at${group ? ',submitted_by' : ''}) VALUES(?,?,?,?,?,?,?,?,?,?${group ? ',?' : ''})`,
       )
-      .run(id, ...values, file ? 'available' : 'online', late, at, ...(group ? [studentId] : []))
+      .run(id, ...values, 'available', late, at, ...(group ? [studentId] : []))
     const historyId = history.lastInsertRowid
     previews.forEach((preview, index) => {
       db.prepare(
@@ -214,9 +234,9 @@ export function saveSubmission({
       student: { username: student.username, name: student.name },
       group: group ? { id: subject.group.id, name: subject.group.name, members } : null,
       file_name: name,
-      file_size: file?.size ?? null,
-      file_type: file ? extension : null,
-      file_state: file ? 'available' : 'online',
+      file_size: file.size,
+      file_type: extension,
+      file_state: 'available',
       preview_count: previewSnapshot.length,
       previews: previewSnapshot,
       submitted_at: at,

@@ -24,6 +24,8 @@ function cellFromSubmission(row, kind, previewRows, members, groupName, owner) {
       kind,
       api_base: (kind === 'group' ? '/group-submissions/' : '/submissions/') + row.id,
       status: row.status,
+      grade_version: row.grade_version,
+      excellent: row.excellent,
       score: row.score,
       comment: row.comment || '',
       returned_reason: row.returned_reason || '',
@@ -64,7 +66,7 @@ function courseSummaryData(course, { includePreviews = true } = {}) {
 
   const individual = db
     .prepare(
-      "SELECT s.id,s.assignment_id,s.student_id,s.status,s.score,s.comment,s.returned_reason,s.is_late,s.submit_count,s.submitted_at,s.file_name,s.file_size,CASE WHEN s.content IS NOT NULL AND s.content<>'' THEN 1 ELSE 0 END has_content FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.course_id=? AND a.counts_toward_grade=1",
+      "SELECT s.id,s.assignment_id,s.student_id,s.status,s.grade_version,s.excellent,s.score,s.comment,s.returned_reason,s.is_late,s.submit_count,s.submitted_at,s.file_name,s.file_size,CASE WHEN s.content IS NOT NULL AND s.content<>'' THEN 1 ELSE 0 END has_content FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.course_id=? AND a.counts_toward_grade=1",
     )
     .all(course.id)
   const submissionIds = individual.map((submission) => submission.id)
@@ -92,7 +94,7 @@ function courseSummaryData(course, { includePreviews = true } = {}) {
     }
     for (const submission of db
       .prepare(
-        `SELECT gs.id,gs.assignment_group_id,gs.status,gs.score,gs.comment,gs.returned_reason,gs.is_late,gs.submit_count,gs.submitted_at,gs.file_name,gs.file_size,CASE WHEN gs.content IS NOT NULL AND gs.content<>'' THEN 1 ELSE 0 END has_content FROM group_submissions gs JOIN assignment_groups g ON g.id=gs.assignment_group_id WHERE g.assignment_id IN (${groupPlaceholders})`,
+        `SELECT gs.id,gs.assignment_group_id,gs.status,gs.grade_version,gs.excellent,gs.score,gs.comment,gs.returned_reason,gs.is_late,gs.submit_count,gs.submitted_at,gs.file_name,gs.file_size,CASE WHEN gs.content IS NOT NULL AND gs.content<>'' THEN 1 ELSE 0 END has_content FROM group_submissions gs JOIN assignment_groups g ON g.id=gs.assignment_group_id WHERE g.assignment_id IN (${groupPlaceholders})`,
       )
       .all(...groupAssignmentIds)) {
       groupSubByGroup.set(submission.assignment_group_id, submission)
@@ -277,14 +279,16 @@ export function saveGradeConfig(course, body) {
 export function previewCourseGrades(course, body) {
   const summary = courseSummaryData(course, { includePreviews: false })
   const preview = validateGradeConfig(summary.assignments, body)
+  // 权重不匹配时仍可预览本次选中的期末作业，只隐藏平时成绩并让总分待定。
+  const assignments = preview.weights_match
+    ? preview.assignments
+    : preview.assignments.filter((assignment) => assignment.is_final)
   return {
     ...preview,
     config: { ...preview.config, grade_absent_mode: summary.config.grade_absent_mode },
-    students: preview.weights_match
-      ? summary.students.map((s) => ({
-          id: s.id,
-          scores: computeScores(s.cells, preview.assignments, preview.config),
-        }))
-      : [],
+    students: summary.students.map((s) => ({
+      id: s.id,
+      scores: computeScores(s.cells, assignments, preview.config, preview.weights_match),
+    })),
   }
 }

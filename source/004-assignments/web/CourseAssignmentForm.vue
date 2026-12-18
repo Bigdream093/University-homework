@@ -1,21 +1,31 @@
 <script setup>
+import AssignmentRoster from './AssignmentRoster.vue'
+import GroupSnapshot from '../../_shared/web/shared/business/groups/GroupSnapshot.vue'
 import { clientPolicy } from '../../_shared/web/shared/base/api/apiRequest.js'
 import RichTextEditor from '../../_shared/web/shared/ui/content/RichTextEditor.vue'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { messageOf } from '../../_shared/web/shared/base/api/apiRequest.js'
-import { editableRichText } from '../../_shared/web/shared/ui/content/richText.js'
+import { editableRichText, confirmDiscard } from '../../_shared/web/shared/ui/content/richText.js'
 import { createAssignmentForm } from './assignmentForm.js'
 import { createRequiredQuestionId } from './requiredQuestionId.js'
 const props = defineProps({
   courseId: { type: [String, Number], required: true },
-  temporary: Boolean,
+  groupEnabled: Boolean,
 })
-const emit = defineEmits(['changed', 'configure-groups'])
+const emit = defineEmits(['changed'])
 const assignmentDialog = ref(false)
 const editId = ref(null)
 const imageBusy = ref(false)
+let initialForm
+async function closeEditor() {
+  if (saving.value) return
+  if (!(await confirmDiscard(formState.value, initialForm, imageBusy.value, ElMessageBox.confirm)))
+    return
+  assignmentDialog.value = false
+}
 const saving = ref(false)
+const publishing = ref(false)
 const requiredQuestionList = ref([])
 const requiredQuestionDialog = ref(false)
 const editingQuestionId = ref(null)
@@ -25,7 +35,137 @@ const questionForm = reactive({
   maxChars: clientPolicy.requiredAnswerMaxChars,
 })
 const assignmentForm = reactive(createAssignmentForm())
-function openForm(assignment) {
+const copying = ref(false)
+const sourceId = ref(null)
+const modeLocked = ref(false)
+const initialGroup = ref(false)
+const oldAttempts = ref(0)
+const oldLimit = ref(null)
+const noDeadline = ref(true)
+const endTime = new Date(2000, 0, 1, 23, 59, 0)
+const rosterDialog = ref(null),
+  roster = ref([]),
+  original = ref([]),
+  students = ref([]),
+  version = ref(''),
+  rosterHint = ref(''),
+  currentAssignment = ref(null)
+let requestId = 0
+let draftGroupIds = []
+const canGroup = computed(() => props.groupEnabled && Boolean(version.value))
+const rosterBlocked = computed(
+  () => assignmentForm.work_mode === 'group' && !modeLocked.value && !canGroup.value,
+)
+function asRoster(groups) {
+  return groups.map((g) => ({
+    name: g.name,
+    member_ids: g.members.map((m) => m.id),
+    leader_id: g.snapshot_leader_id ?? g.leader_id,
+    submitter_id: g.submitter_id ?? g.leader_id,
+  }))
+}
+async function loadRoster(assignment, action) {
+  const id = ++requestId
+  draftGroupIds = []
+  currentAssignment.value = assignment
+  version.value = ''
+  roster.value = []
+  students.value = []
+  original.value = []
+  rosterHint.value = ''
+  if (!props.groupEnabled && !initialGroup.value) return
+  rosterHint.value = '正在读取分组…'
+  try {
+    const [course, saved] = await Promise.all([
+      props.groupEnabled && !modeLocked.value
+        ? api.get('/courses/' + props.courseId + '/assignment-roster')
+        : null,
+      initialGroup.value ? api.get('/assignments/' + assignment.id + '/groups') : null,
+    ])
+    if (id !== requestId || !assignmentDialog.value) return
+    const groups = course?.data.groups || []
+    draftGroupIds = saved?.data.map((g) => g.id) ?? []
+    students.value = groups.flatMap((g) => g.members)
+    original.value = asRoster(groups)
+    roster.value = saved?.data.length ? asRoster(saved.data) : original.value
+    initialForm = JSON.stringify({
+      ...JSON.parse(initialForm),
+      roster: initialGroup.value ? roster.value : [],
+    })
+    version.value = course?.data.version || ''
+    rosterHint.value = ''
+    if (action && canGroup.value) rosterDialog.value.open(roster.value, action === 'publish')
+  } catch (error) {
+    if (id === requestId) rosterHint.value = messageOf(error)
+  }
+}
+function confirmRoster(rows, publish) {
+  roster.value = rows
+  if (publish) saveAssignment(true, true)
+}
+
+const formState = computed(() => ({
+  assignmentForm,
+  noDeadline: noDeadline.value,
+  roster: assignmentForm.work_mode === 'group' ? roster.value : [],
+}))
+const formatsOpen = ref(false)
+const commonFormats = [
+  'doc',
+  'docx',
+  'pdf',
+  'ppt',
+  'pptx',
+  'xlsx',
+  'jpg',
+  'jpeg',
+  'png',
+  'dwg',
+  'psd',
+  'skp',
+  'zip',
+  'rar',
+  '7z',
+]
+const extensions = computed(() => [
+  ...new Set(
+    assignmentForm.allowed_extensions
+      .split(/[,，;；\s]+/)
+      .map((x) => x.replace(/^\.+/, '').toLowerCase())
+      .filter(Boolean),
+  ),
+])
+function toggleFormat(ext) {
+  const list = extensions.value
+  assignmentForm.allowed_extensions = (
+    list.includes(ext) ? list.filter((x) => x !== ext) : [...list, ext]
+  ).join(', ')
+}
+function openForm(assignment, action) {
+  copying.value = action === 'copy'
+  sourceId.value = copying.value ? assignment.id : null
+  if (copying.value) {
+    assignment = {
+      ...assignment,
+      id: null,
+      status: 'draft',
+      deadline: null,
+      groups_locked: 0,
+      has_submissions: false,
+      score_locked: 0,
+      required_questions: (assignment.required_questions || []).map((q) => ({ ...q })),
+    }
+    action = undefined
+  }
+  formatsOpen.value = false
+  modeLocked.value = Boolean(
+    assignment &&
+    (assignment.status !== 'draft' || assignment.groups_locked || assignment.has_submissions),
+  )
+  initialGroup.value = !copying.value && assignment?.work_mode === 'group'
+  oldAttempts.value = assignment?.allow_resubmit_count || 0
+  oldLimit.value = assignment?.max_file_mb
+  noDeadline.value = !assignment?.deadline
   editId.value = assignment?.id || null
   Object.assign(
     assignmentForm,
@@ -36,7 +176,6 @@ function openForm(assignment) {
           assignment_summary: assignment.assignment_summary ?? '',
           description: editableRichText(assignment.description, assignment.description_format),
           required_questions: assignment.required_questions || [],
-          type: assignment.type,
           deadline: assignment.deadline,
           counts_toward_grade: Number(assignment.counts_toward_grade ?? 1) === 1,
           total_score: assignment.total_score,
@@ -54,6 +193,8 @@ function openForm(assignment) {
   requiredQuestionList.value = assignmentForm.required_questions || []
   requiredQuestionDialog.value = false
   assignmentDialog.value = true
+  loadRoster(assignment, action)
+  initialForm = JSON.stringify(formState.value)
 }
 function openRequiredQuestion(question) {
   editingQuestionId.value = question?.id || null
@@ -100,7 +241,7 @@ async function removeRequiredQuestion(question) {
     // Cancelling keeps the confirmed question intact.
   }
 }
-async function saveAssignment() {
+async function saveAssignment(publish = false, confirmed = false) {
   if (saving.value) return
   if (imageBusy.value) return ElMessage.warning('请等待图片上传完成，或处理失败图片')
   if (requiredQuestionDialog.value) return ElMessage.warning('请先确定或取消正在编辑的必答题目')
@@ -109,21 +250,38 @@ async function saveAssignment() {
   if (summary.length > clientPolicy.limits.assignmentSummary)
     return ElMessage.warning(`作业摘要不能超过${clientPolicy.limits.assignmentSummary}字`)
   const payload = { ...assignmentForm, assignment_summary: summary, description_format: 'html' }
+  if (!noDeadline.value && !assignmentForm.deadline)
+    return ElMessage.warning('请选择截止时间或勾选不设截止时间')
+  if (assignmentForm.allowed_extensions.trim() && !extensions.value.length)
+    return ElMessage.warning('请输入有效后缀，或清空文件格式')
+  if (copying.value) payload.copy_from_id = sourceId.value
+  payload.allowed_extensions = extensions.value.join(',')
+  payload.deadline = noDeadline.value ? null : assignmentForm.deadline
+  if (rosterBlocked.value) return ElMessage.warning(rosterHint.value || '请先锁定课程分组')
+  if (assignmentForm.work_mode === 'group' && !modeLocked.value) {
+    if (publish && !confirmed) return rosterDialog.value.open(roster.value, true)
+    payload.roster = roster.value
+    payload.roster_version = version.value
+  }
+  if (editId.value && !modeLocked.value) payload.draft_group_ids = draftGroupIds
+  if (publish) {
+    if (editId.value) payload.publish = true
+    else payload.status = 'published'
+  }
+  publishing.value = publish
   saving.value = true
   try {
     const { data } = editId.value
       ? await api.put(`/assignments/${editId.value}`, payload)
       : await api.post(`/courses/${props.courseId}/assignments`, payload)
     assignmentDialog.value = false
+    const result = publish ? '作业已发布' : '作业已保存'
     ElMessage.success(
       data.cancelled_extension_count
-        ? `作业已保存，${data.cancelled_extension_count}条待审批延期已取消`
-        : '作业已保存',
+        ? result + '，已取消 ' + data.cancelled_extension_count + ' 条待审批延期申请'
+        : result,
     )
     emit('changed')
-    if (props.temporary && data.work_mode === 'group' && data.status === 'draft') {
-      emit('configure-groups', data)
-    }
   } catch (error) {
     ElMessage.error(messageOf(error))
   } finally {
@@ -136,16 +294,17 @@ defineExpose({ openForm })
 <template>
   <el-dialog
     v-model="assignmentDialog"
-    :title="editId ? '编辑作业' : '创建作业'"
+    :title="copying ? '复制作业' : editId ? '编辑作业' : '创建作业'"
     width="min(1180px,96vw)"
     top="3vh"
     class="markdown-dialog"
     destroy-on-close
     :close-on-click-modal="false"
-    :close-on-press-escape="!imageBusy && !saving"
-    :show-close="!imageBusy && !saving"
+    :before-close="closeEditor"
+    :close-on-press-escape="!saving"
+    :show-close="!saving"
     ><el-form label-position="top">
-      <el-divider content-position="left">基本信息</el-divider>
+      <el-divider content-position="left">作业内容</el-divider>
       <p v-if="editId" class="hint">
         修改后的要求用于之后的提交；已有提交、历史附件和照片不会被隐藏。
       </p>
@@ -171,7 +330,7 @@ defineExpose({ openForm })
       /></el-form-item>
       <el-divider content-position="left">必答题目（可选）</el-divider>
       <p class="hint">
-        可添加多道题目。每道题填写题目和答题规范，点击“确定”后锁定；学生只能查看题目与规范，并逐题填写答案。文件作业仍须上传附件。
+        可添加多道题目。每道题填写题目和答题规范，点击“确定”后锁定；学生只能查看题目与规范，并逐题填写答案。提交时仍须上传源文件。
       </p>
       <article
         v-for="(question, index) in requiredQuestionList"
@@ -211,106 +370,214 @@ defineExpose({ openForm })
       <p v-if="!requiredQuestionList.length" class="hint">
         尚未设置必答题目，学生按原作业要求提交。
       </p>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
-        <el-form-item label="类型"
-          ><el-select v-model="assignmentForm.type" style="width: 100%"
-            ><el-option label="文档/文件" value="document" /><el-option
-              label="在线作答"
-              value="online" /></el-select></el-form-item
-        ><el-form-item label="截止时间"
-          ><el-date-picker
-            v-model="assignmentForm.deadline"
-            type="datetime"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            style="width: 100%" /></el-form-item
-        ><el-form-item label="参与评分">
-          <el-switch v-model="assignmentForm.counts_toward_grade" />
-        </el-form-item>
-        <el-form-item v-if="assignmentForm.counts_toward_grade" label="满分"
-          ><el-input-number v-model="assignmentForm.total_score" :min="1" /></el-form-item
-        ><el-form-item label="学生自行重交次数（不含首次提交；教师退回另计，-1不限）"
-          ><el-input-number v-model="assignmentForm.allow_resubmit_count" :min="-1"
-        /></el-form-item>
-      </div>
-      <el-divider content-position="left">组织与提交方式</el-divider>
-      <el-form-item label="作业组织方式"
-        ><el-radio-group v-model="assignmentForm.work_mode" :disabled="!!editId"
-          ><el-radio value="individual">个人作业</el-radio
-          ><el-radio value="group">分组作业</el-radio></el-radio-group
-        ></el-form-item
-      >
-      <el-form-item v-if="assignmentForm.work_mode === 'group'" label="小组提交权限"
-        ><el-radio-group v-model="assignmentForm.group_submit_policy"
-          ><el-radio value="designated">指定成员提交</el-radio
-          ><el-radio value="any">任一组员提交</el-radio></el-radio-group
-        >
-        <p class="hint">保存草稿后，打开“作业分组设置”配置成员快照，再发布。</p></el-form-item
-      >
-      <el-form-item label="提交模式"
-        ><el-radio-group v-model="assignmentForm.submission_mode"
-          ><el-radio value="overwrite">覆盖模式（重新提交会替换原文件）</el-radio
-          ><el-radio value="append"
-            >追加模式（重新提交作为补充，下载时统一打包）</el-radio
-          ></el-radio-group
-        ></el-form-item
-      >
-      <template v-if="assignmentForm.type === 'document'">
-        <el-divider content-position="left">文件要求</el-divider>
-        <el-form-item label="允许的文件后缀名（留空表示不限制）"
-          ><el-input
-            v-model="assignmentForm.allowed_extensions"
-            placeholder="如：dwg, zip, psd"
-          /><span class="hint" style="display: block; margin-top: 4px"
-            >多个用逗号分隔，只允许 1-12 位字母数字，最多 20
-            个，且必须是系统支持的类型；设置后学生上传其他后缀的文件会被拒收</span
-          ></el-form-item
-        >
-        <el-form-item label="图片预览要求"
-          ><el-checkbox v-model="assignmentForm.require_preview_image"
-            >要求学生另交图片预览（仅 jpg/png，单张≤20M），便于快速查看和评分</el-checkbox
-          >
-          <div v-if="assignmentForm.require_preview_image" style="margin-top: 6px">
-            <span style="margin-right: 8px">预览图上限</span
-            ><el-input-number v-model="assignmentForm.preview_max_count" :min="1" :max="10" /><span
-              class="hint"
-              style="margin-left: 10px"
-              >1-10 张；学生必须至少交 1 张</span
+      <div class="settings">
+        <section class="rule-section">
+          <el-divider content-position="left">提交规则</el-divider>
+          <el-form-item label="组织方式">
+            <el-radio-group v-model="assignmentForm.work_mode" :disabled="modeLocked"
+              ><el-radio value="individual">个人作业</el-radio
+              ><el-radio value="group" :disabled="!canGroup">分组作业</el-radio></el-radio-group
             >
-          </div></el-form-item
-        >
-        <el-form-item label="文件大小上限"
-          ><el-radio-group v-model="assignmentForm.max_file_mb"
-            ><el-radio
-              v-for="size in clientPolicy.assignmentFileSizeOptionsMb"
-              :key="size"
-              :value="size"
+            <span v-if="modeLocked" class="hint"
+              >已发布、已锁定或已有提交的作业不能更改组织方式。</span
             >
-              {{ size === 1024 ? '1G' : size + 'M' }}
-            </el-radio>
-            <el-radio
-              v-if="
-                assignmentForm.max_file_mb &&
-                !clientPolicy.assignmentFileSizeOptionsMb?.includes(assignmentForm.max_file_mb)
-              "
-              :value="assignmentForm.max_file_mb"
-              >{{ assignmentForm.max_file_mb }}M（原设置）</el-radio
-            ></el-radio-group
-          ><span class="hint" style="display: block; margin-top: 4px"
-            >学生上传的单文件不能超过该大小</span
-          ></el-form-item
-        >
-      </template> </el-form
+            <span v-else-if="!groupEnabled" class="hint"
+              >如需分组，请在「编辑课程」中开启分组作业。</span
+            >
+            <span v-else-if="!canGroup" class="hint">{{
+              rosterHint || '请先在「分组」页面锁定分组名单。'
+            }}</span>
+            <span v-if="initialGroup && assignmentForm.work_mode === 'individual'" class="hint"
+              >保存后将清除本次作业的草稿分组，课程分组不受影响。</span
+            >
+          </el-form-item>
+          <el-form-item v-if="assignmentForm.work_mode === 'group'" label="分组名单">
+            <template v-if="roster.length"
+              ><span class="roster-status">{{ modeLocked ? '名单已固定' : '已完成分组' }}</span>
+              <span
+                >{{ roster.length }} 组／{{
+                  roster.reduce((sum, g) => sum + g.member_ids.length, 0)
+                }}
+                人</span
+              >
+              <GroupSnapshot
+                v-if="modeLocked"
+                :assignment="currentAssignment"
+                :readonly="!groupEnabled"
+                trigger-label="查看名单"
+              />
+              <el-button v-else link type="primary" @click="rosterDialog.open(roster)"
+                >查看名单</el-button
+              ></template
+            >
+            <span v-else class="hint">{{ rosterHint }}</span>
+          </el-form-item>
+          <el-form-item v-if="assignmentForm.work_mode === 'group'" label="提交权限">
+            <el-radio-group v-model="assignmentForm.group_submit_policy"
+              ><el-radio value="designated">指定成员提交</el-radio
+              ><el-radio value="any">任一组员提交</el-radio></el-radio-group
+            >
+            <div class="hint full">
+              <template v-if="assignmentForm.group_submit_policy === 'designated'"
+                >默认由组长提交，可在「查看名单」中更换。</template
+              >全组共用提交记录与重交次数。<template v-if="!modeLocked"
+                >发布后固定本次名单。</template
+              >
+            </div>
+          </el-form-item>
+          <div class="deadline-grade">
+            <el-form-item label="截止时间">
+              <el-date-picker
+                v-model="assignmentForm.deadline"
+                type="datetime"
+                aria-label="截止时间"
+                :disabled="noDeadline"
+                :default-time="endTime"
+                :clearable="false"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                placeholder="选择日期和时间"
+              />
+              <el-checkbox v-model="noDeadline">不设截止时间</el-checkbox> </el-form-item
+            ><el-form-item label="参与评分">
+              <el-switch v-model="assignmentForm.counts_toward_grade" aria-label="参与评分" />
+              <div v-if="assignmentForm.counts_toward_grade" class="inline-field">
+                满分<el-input-number
+                  aria-label="满分"
+                  v-model="assignmentForm.total_score"
+                  :disabled="Boolean(currentAssignment?.score_locked)"
+                  :min="1"
+                  style="width: 130px"
+                />
+                <small v-if="currentAssignment?.score_locked">已有评分，满分已锁定</small>
+              </div>
+            </el-form-item>
+          </div>
+          <el-form-item class="rule-box" label="自行重交"
+            ><el-select
+              aria-label="允许重交次数"
+              v-model="assignmentForm.allow_resubmit_count"
+              style="width: 160px"
+            >
+              <el-option label="不允许重交" :value="0" />
+              <el-option v-for="n in 10" :key="n" :label="n + ' 次'" :value="n" />
+              <el-option
+                v-if="oldAttempts > 10"
+                :label="oldAttempts + ' 次（原设置）'"
+                :value="oldAttempts"
+              />
+              <el-option label="不限" :value="-1" /> </el-select
+            ><el-radio-group
+              v-if="assignmentForm.allow_resubmit_count !== 0"
+              class="mode-options"
+              v-model="assignmentForm.submission_mode"
+              aria-label="重交方式"
+            >
+              <el-radio-button value="overwrite">覆盖提交</el-radio-button>
+              <el-radio-button value="append">追加提交</el-radio-button>
+            </el-radio-group>
+            <span class="hint"
+              ><template v-if="assignmentForm.allow_resubmit_count !== 0">{{
+                assignmentForm.submission_mode === 'append'
+                  ? '保留原文件，追加新文件。'
+                  : '新文件替换原文件。'
+              }}</template
+              >首次提交和退回补交不计次数。</span
+            >
+          </el-form-item>
+        </section>
+        <section class="file-section">
+          <el-divider content-position="left">文件要求</el-divider>
+          <el-form-item label="单文件上限">
+            <el-radio-group v-model="assignmentForm.max_file_mb" class="size-options">
+              <el-radio-button
+                v-for="size in clientPolicy.assignmentFileSizeOptionsMb"
+                :key="size"
+                :value="size"
+                >{{ size === 1024 ? '1 GB' : size + ' MB' }}</el-radio-button
+              >
+              <el-radio-button
+                v-if="oldLimit && !clientPolicy.assignmentFileSizeOptionsMb?.includes(oldLimit)"
+                :value="oldLimit"
+                >{{ oldLimit }} MB（原设置）</el-radio-button
+              >
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="文件格式">
+            <div class="format-input">
+              <el-input
+                v-model="assignmentForm.allowed_extensions"
+                clearable
+                aria-label="允许的文件后缀名"
+                placeholder="留空不限，如 PDF, ZIP"
+                @blur="assignmentForm.allowed_extensions = extensions.join(', ')"
+              />
+              <el-button :aria-expanded="formatsOpen" @click="formatsOpen = !formatsOpen"
+                >常用格式 {{ formatsOpen ? '▴' : '▾' }}</el-button
+              >
+            </div>
+            <span class="hint">用逗号分隔，最多 20 种。仅限系统支持的格式。</span>
+            <div v-if="formatsOpen" class="format-row" role="group" aria-label="常用文件格式">
+              <button
+                v-for="ext in commonFormats"
+                :key="ext"
+                type="button"
+                :aria-pressed="extensions.includes(ext)"
+                @click="toggleFormat(ext)"
+              >
+                {{ ext.toUpperCase() }}
+              </button>
+            </div>
+          </el-form-item>
+          <el-form-item label="作业预览图">
+            <el-checkbox
+              v-model="assignmentForm.require_preview_image"
+              aria-label="要求学生提交作业预览图"
+              >要求提交</el-checkbox
+            >
+            <template v-if="assignmentForm.require_preview_image">
+              <div class="inline-field">
+                最多<el-select
+                  aria-label="最多提交图片数量"
+                  v-model="assignmentForm.preview_max_count"
+                  style="width: 94px"
+                >
+                  <el-option v-for="n in 10" :key="n" :label="n + ' 张'" :value="n"
+                /></el-select>
+              </div>
+              <span class="hint">至少 1 张 JPG 或 PNG，单张 ≤ 20 MB，大小单独计算。</span>
+            </template>
+          </el-form-item>
+        </section>
+      </div></el-form
     ><template #footer
-      ><el-button :disabled="imageBusy || saving" @click="assignmentDialog = false">取消</el-button
+      ><el-button :disabled="Boolean(saving)" @click="closeEditor">取消</el-button
       ><el-button
+        :type="modeLocked ? 'primary' : 'default'"
+        :disabled="imageBusy || saving || rosterBlocked"
+        :loading="saving && !publishing"
+        @click="saveAssignment()"
+        >{{ copying ? '保存为草稿' : '保存' }}</el-button
+      >
+      <el-button
+        v-if="!modeLocked && !copying"
         type="primary"
-        :disabled="imageBusy || saving"
-        :loading="saving"
-        @click="saveAssignment"
-        >保存</el-button
+        :disabled="imageBusy || saving || rosterBlocked"
+        :loading="saving && publishing"
+        @click="saveAssignment(true)"
+        >发布</el-button
       ></template
     ></el-dialog
   >
+  <AssignmentRoster
+    ref="rosterDialog"
+    :groups="original"
+    :students="students"
+    :assignment="assignmentForm"
+    :no-deadline="noDeadline"
+    :designated="assignmentForm.group_submit_policy === 'designated'"
+    :saving="saving"
+    @confirm="confirmRoster"
+  />
   <el-dialog
     v-model="requiredQuestionDialog"
     :title="editingQuestionId ? '修改必答题目' : '新增必答题目'"
@@ -365,6 +632,125 @@ defineExpose({ openForm })
 </template>
 
 <style scoped>
+.roster-status {
+  color: var(--el-color-success-dark-2);
+}
+.roster-status::before {
+  content: '●';
+  margin-right: 7px;
+  color: var(--el-color-success);
+}
+.deadline-grade :deep(.el-form-item:last-child) {
+  margin-left: auto;
+}
+@media (max-width: 650px) {
+  .deadline-grade :deep(.el-form-item:last-child) {
+    margin-left: 0;
+  }
+}
+.rule-section,
+.file-section {
+  display: flow-root;
+}
+.settings :deep(.el-divider) {
+  margin: 24px 0 21px;
+}
+.settings :deep(.el-form-item) {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.settings :deep(.el-form-item__label) {
+  width: 108px;
+  flex: none;
+  justify-content: flex-start;
+  margin: 0;
+  line-height: 32px;
+  height: auto;
+}
+.settings :deep(.el-form-item__content) {
+  flex: 1;
+  min-width: 0;
+  gap: 10px 20px;
+}
+.deadline-grade {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 44px;
+  align-items: center;
+}
+.deadline-grade :deep(.el-form-item) {
+  max-width: 100%;
+}
+@media (min-width: 651px) {
+  .deadline-grade :deep(.el-form-item:last-child .el-form-item__label) {
+    width: 76px;
+  }
+}
+.settings .hint {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.inline-field,
+.format-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.format-input {
+  width: min(430px, 100%);
+}
+.format-input .el-input {
+  flex: 1;
+  min-width: 0;
+}
+.format-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+.format-row button {
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 5px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.format-row button:hover,
+.format-row button[aria-pressed='true'] {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}
+.size-options {
+  row-gap: 5px;
+}
+.size-options :deep(.el-radio-button__inner) {
+  min-width: 80px;
+}
+@media (max-width: 650px) {
+  .settings :deep(.el-form-item) {
+    display: block;
+  }
+  .settings :deep(.el-form-item__label) {
+    line-height: 28px;
+    margin-bottom: 4px;
+  }
+  .settings :deep(.el-form-item__content) {
+    gap: 8px 10px;
+  }
+  .size-options :deep(.el-radio-button__inner) {
+    min-width: 65px;
+    padding: 8px 7px;
+  }
+}
 .confirmed-question {
   margin: 14px 0;
   padding: 16px 18px;

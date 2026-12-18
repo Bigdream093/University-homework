@@ -51,12 +51,13 @@ test('截止提醒保留天、小时和分钟，截止秒内仍准时', () => {
   assert.equal(formatRemainingTime(undefined), '')
 })
 
-test('截止提醒使用学生有效截止，过滤无效作业并可回退到最近过期项', () => {
+test('截止提醒使用学生有效截止，优先提醒可补交的逾期作业和退回作业', () => {
   const now = Date.parse('2026-10-16T17:00:00+08:00')
   const assignment = (id, effective_deadline, extra = {}) => ({
     id,
     effective_deadline,
     status: 'published',
+    can_submit: true,
     ...extra,
   })
   const graded = assignment(1, '2026-10-26 17:00:00', { submission_status: 'graded' })
@@ -68,14 +69,17 @@ test('截止提醒使用学生有效截止，过滤无效作业并可回退到�
     assignment(6, '2026-10-17 17:00:00', { not_assigned: true }),
     assignment(7, null),
     assignment(8, 'invalid'),
+    assignment(11, '2026-10-17 17:00:00', { can_submit: false }),
+    assignment(12, '2026-10-17 17:00:00', { submission_status: 'submitted' }),
   ]
   const selected = pickReminderAssignment([graded, extended, past, ...excluded], now)
-  assert.equal(selected.id, extended.id)
-  assert.equal(selected.effective_deadline, extended.effective_deadline)
-  assert.equal(pickReminderAssignment([graded], now).id, graded.id)
+  assert.equal(selected.id, past.id)
+  const returned = assignment(13, null, { submission_status: 'returned' })
+  assert.equal(pickReminderAssignment([graded, past], now).id, past.id)
+  assert.equal(pickReminderAssignment([extended, returned], now).id, returned.id)
   assert.equal(
-    pickReminderAssignment([assignment(9, '2026-10-14 17:00:00'), past], now).id,
-    past.id,
+    pickReminderAssignment([graded, extended], now).effective_deadline,
+    extended.effective_deadline,
   )
   assert.equal(pickReminderAssignment(excluded, now), null)
   assert.equal(pickReminderAssignment([], now), null)

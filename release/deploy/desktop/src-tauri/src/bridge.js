@@ -20,6 +20,7 @@
     getSettings: () => invoke('get_settings'),
     testServer: (serverUrl) => invoke('test_server', { input: serverUrl }),
     saveServer: (serverUrl) => invoke('save_server', { input: serverUrl }),
+    loginWithSavedPassword: (username) => invoke('login_with_saved_password', { username }),
     getSavedCredentials: () => invoke('get_saved_credentials'),
     saveCredentials: ({ username, password, remember }) =>
       invoke('save_credentials', { credentials: { username, password }, remember }),
@@ -28,6 +29,7 @@
 
   window.mohenDesktop = Object.freeze({
     supportsCourseSummaryDownload: true,
+    supportsSelectedDownload: true,
     saveDownloadFile: (payload) => invoke('start_download', { payload }),
     pauseDownload: (requestId) => invoke('pause_download', { requestId }),
     resumeDownload: ({ requestId, token }) => invoke('resume_download', { requestId, token }),

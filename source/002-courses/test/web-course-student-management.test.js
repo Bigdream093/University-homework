@@ -58,7 +58,7 @@ test('取消退选不提交删除，Excel 导入反馈结果并刷新课程名�
       if (url === '/courses/1/assignments') return []
       if (url === '/courses/1/students/import' && method === 'post') {
         imported = true
-        return { created: 1, joined: 1, duplicated: 2, failed: [{ row: 3 }] }
+        return { created: 1, joined: 1, duplicated: 2, failed: [{ row: 3, reason: '姓名为空' }] }
       }
       throw new Error('Unexpected request ' + url)
     },
@@ -84,9 +84,37 @@ test('取消退选不提交删除，Excel 导入反馈结果并刷新课程名�
   assert.equal(uploadSucceeded, true)
   const upload = view.requests.find(({ url }) => url === '/courses/1/students/import')
   assert.equal(upload.body.get('file').name, '名单.xlsx')
-  assert.ok(view.messages.some(({ text }) => /加入课程1人.*跳过重复记录2条.*失败1行/.test(text)))
+  assert.match(textOf(view.root), /加入课程1人.*跳过重复记录2条.*失败1行/)
+  assert.match(textOf(view.root), /第 3 行 · 姓名为空/)
   assert.equal(view.requests.filter(({ url }) => url === '/courses/1/students').length, 2)
   assert.match(textOf(view.root), /导入学生/)
   const rosterStat = nodes(view.root, 'button').find((node) => /课程学生/.test(textOf(node)))
   assert.match(textOf(rosterStat), /2\s*课程学生/)
+})
+
+test('重置前核对姓名和学号，取消不提交，确认只提交一次', async () => {
+  let approved = false
+  let prompt
+  const view = await mountView('source/002-courses/web/members/CourseStuManage.vue', {
+    props: {
+      visible: true,
+      courseId: 1,
+      course: { status: 'active' },
+      students: [{ id: 8, username: '20260008', name: '李明', status: 'active' }],
+    },
+    confirm: async (message) => {
+      prompt = message
+      if (!approved) throw 'cancel'
+    },
+    handler: async () => ({ message: '密码已重置为 123456' }),
+  })
+  await click(button(view, '重置密码'))
+  assert.match(prompt, /李明.*20260008.*123456/)
+  assert.equal(view.requests.length, 0)
+  approved = true
+  await click(button(view, '重置密码'))
+  assert.deepEqual(
+    view.requests.map(({ method, url }) => [method, url]),
+    [['post', '/students/8/reset-password']],
+  )
 })

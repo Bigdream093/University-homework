@@ -3,19 +3,79 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { messageOf } from '../../_shared/web/shared/base/api/apiRequest.js'
 import { isDialogDismissal } from '../../_shared/web/shared/ui/interaction/dialog.js'
-import GroupMemberList from '../../_shared/web/shared/business/groups/GroupMemberList.vue'
+import GroupCard from '../../_shared/web/shared/business/groups/GroupCard.vue'
+import { useRefresh } from '../../_shared/web/shared/ui/list/useRefresh.js'
 
-const props = defineProps({ courseId: [Number, String], teacher: Boolean, readonly: Boolean })
-const emit = defineEmits(['changed', 'state'])
+const props = defineProps({
+  courseId: [Number, String],
+  teacher: Boolean,
+  readonly: Boolean,
+  active: { type: Boolean, default: true },
+})
+const emit = defineEmits(['changed', 'state', 'pending-count'])
 const data = ref(null)
 const busy = ref(false)
 const error = ref('')
 const form = ref({})
 const sizeMode = ref('range')
-const student = ref(null)
+const inviting = ref(false)
+const search = ref('')
 const endpoint = computed(() => '/courses/' + props.courseId + '/group-formation')
 const own = computed(() => data.value?.own[0])
 const leads = computed(() => own.value?.leader_id === data.value?.user_id)
+const full = computed(() => own.value?.members.length >= data.value?.max_size)
+const canInvite = computed(() => data.value?.open && leads.value && !props.readonly && !full.value)
+watch(canInvite, (value) => {
+  if (!value) inviting.value = false
+})
+const pendingGroups = computed(
+  () =>
+    new Map(
+      data.value.requests.map((row) => [
+        row.group_id,
+        row.kind === 'invite' ? '已收到邀请' : '已申请',
+      ]),
+    ),
+)
+const candidates = computed(() => {
+  const keyword = search.value.trim().toLowerCase()
+  const pending = new Map(
+    data.value.requests
+      .filter((r) => r.group_id === own.value.id)
+      .map((r) => [r.student_id, r.kind]),
+  )
+  return data.value.ungrouped
+    .filter((row) => [row.name, row.username].some((v) => v?.toLowerCase().includes(keyword)))
+    .map((row) => ({ ...row, pending: pending.get(row.id) }))
+})
+function openInvites() {
+  search.value = ''
+  inviting.value = true
+}
+async function confirmChange(member) {
+  const group = own.value
+  const url = endpoint.value
+  const action = member ? 'transfer' : 'leave'
+  const title = member ? '移交组长' : '退出小组'
+  const effect = !leads.value
+    ? ''
+    : group.members.length === 1
+      ? '退出后该小组将解散。'
+      : '退出后由其他有效组员接任组长，若无人可接任则解散小组。'
+  try {
+    await ElMessageBox.confirm(
+      member
+        ? '确定将组长移交给' + member.name + '（' + member.username + '）吗？'
+        : '确定退出「' + group.name + '」吗？' + effect,
+      title,
+      { confirmButtonText: member ? '确认移交' : '确认退出', cancelButtonText: '取消' },
+    )
+    if (url === endpoint.value && group.id === own.value?.id)
+      await act(action, { group_id: group.id, ...(member ? { student_id: member.id } : {}) })
+  } catch (problem) {
+    if (!isDialogDismissal(problem)) ElMessage.error(messageOf(problem))
+  }
+}
 const states = { inactive: '未开放', open: '开放组队', review: '已停止学生组队', locked: '已锁定' }
 const eligibleCount = computed(() => data.value?.eligible_count ?? 0)
 const formationState = computed(() => data.value?.state)
@@ -48,34 +108,40 @@ function display(value) {
   form.value = { min_size: value.min_size, max_size: value.max_size }
   sizeMode.value = value.min_size === value.max_size ? 'fixed' : 'range'
   emit('state', value.state)
+  if (!props.teacher) emit('pending-count', Number(value.pending_action_count) || 0, props.courseId)
 }
 
+let readSequence = 0
 async function load() {
+  if (busy.value) return
+  const sequence = ++readSequence
   const url = endpoint.value
   error.value = ''
   try {
     const result = await api.get(url)
-    if (url === endpoint.value) display(result.data)
+    if (url === endpoint.value && sequence === readSequence) display(result.data)
   } catch (problem) {
-    if (url === endpoint.value) error.value = messageOf(problem)
+    if (url === endpoint.value && sequence === readSequence) error.value = messageOf(problem)
   }
 }
-watch(endpoint, load, { immediate: true })
+watch(endpoint, load, { immediate: props.teacher })
+if (!props.teacher) useRefresh(load, { active: () => props.active, minInterval: 15000 })
 defineExpose({ load })
 
 async function act(action, fields = {}) {
   if (busy.value || props.readonly) return
   const url = endpoint.value
   busy.value = true
+  readSequence += 1
   try {
     const result = await api.post(url, { action, ...fields })
     if (url !== endpoint.value) return
     display(result.data)
     emit('changed')
-    student.value = null
-    ElMessage.success('已保存')
+    ElMessage.success(action === 'invite' ? '已发送邀请' : '已保存')
   } catch (problem) {
     ElMessage.error(messageOf(problem))
+    busy.value = false
     if (url === endpoint.value) await load()
   } finally {
     busy.value = false
@@ -200,24 +266,11 @@ function completeFormation() {
         </p>
       </template>
       <template v-else>
-        <template v-if="own">
-          <section class="formation-roster" aria-label="本组成员">
-            <div class="formation-roster-head">
-              <h4>{{ own.name }}</h4>
-              <span class="hint">{{ own.members.length }} 人</span>
-            </div>
-            <GroupMemberList :members="own.members" :leader-id="own.leader_id" />
-          </section>
-          <div v-if="data.open" class="formation-actions">
-            <el-button
-              :disabled="busy"
-              @click="
-                promptAction('leave', '请输入退出原因', 'reason', { group_id: own.id }, false)
-              "
-              >退出小组</el-button
-            >
-            <template v-if="leads">
+        <div :class="{ 'student-columns': own }">
+          <GroupCard v-if="own" :group="own" aria-label="本组成员">
+            <template v-if="data.open && leads && !readonly" #header>
               <el-button
+                size="small"
                 :disabled="busy"
                 @click="
                   promptAction(
@@ -230,84 +283,112 @@ function completeFormation() {
                 "
                 >改组名</el-button
               >
-              <el-select
-                v-model="student"
-                placeholder="选择邀请对象或继任组长"
-                aria-label="选择学生"
-              >
-                <el-option
-                  v-for="row in [
-                    ...data.ungrouped,
-                    ...own.members.filter((item) => item.id !== data.user_id),
-                  ]"
-                  :key="row.id"
-                  :label="row.name"
-                  :value="row.id"
-                />
-              </el-select>
+            </template>
+            <template v-if="data.open && leads && !readonly" #actions="{ member }">
               <el-button
-                :disabled="busy || !data.ungrouped.some((row) => row.id === student)"
-                @click="act('invite', { group_id: own.id, student_id: student })"
-                >发送邀请</el-button
-              >
-              <el-button
-                :disabled="busy || !own.members.some((row) => row.id === student)"
-                @click="act('transfer', { group_id: own.id, student_id: student })"
+                v-if="member.id !== data.user_id"
+                size="small"
+                text
+                :disabled="busy"
+                @click="confirmChange(member)"
                 >移交组长</el-button
               >
             </template>
-          </div>
-        </template>
-        <p v-else>你还没有加入小组。</p>
-        <template v-if="data.open && !own">
-          <el-button
-            type="primary"
-            :disabled="busy"
-            @click="
-              promptAction('create', '填写小组名称（可选），编号由系统分配', 'name', {}, false)
-            "
-            >创建小组</el-button
-          >
-          <h4 v-if="data.available.length">正在招募的小组</h4>
-          <div v-for="group in data.available" :key="group.id" class="formation-row">
-            <span>{{ group.name }} · {{ group.size }}/{{ data.max_size }} 人</span>
-            <el-button
-              :disabled="
-                busy ||
-                data.requests.some((row) => row.kind === 'request' && row.group_id === group.id)
-              "
-              @click="act('request', { group_id: group.id })"
-            >
-              {{
-                data.requests.some((row) => row.kind === 'request' && row.group_id === group.id)
-                  ? '已申请'
-                  : '申请加入'
-              }}
-            </el-button>
-          </div>
-        </template>
-        <h4 v-if="data.requests.length">申请与邀请</h4>
-        <div v-for="row in data.requests" :key="row.id" class="formation-row">
-          <span
-            >{{ row.kind === 'invite' ? '邀请' : '申请' }} · {{ row.group_name }} ·
-            {{ row.student_name }}</span
-          >
-          <template
-            v-if="
-              row.kind === 'invite'
-                ? row.student_id === data.user_id
-                : leads && row.group_id === own?.id
-            "
-          >
-            <el-button :disabled="busy" @click="act('accept', { request_id: row.id })"
-              >同意</el-button
-            >
-            <el-button :disabled="busy" @click="act('reject', { request_id: row.id })"
-              >拒绝</el-button
-            >
-          </template>
-          <small v-else>等待处理</small>
+            <div v-if="data.open && !readonly" class="formation-actions">
+              <el-button :disabled="busy" @click="confirmChange()">退出小组</el-button>
+              <el-button
+                v-if="leads"
+                type="primary"
+                :disabled="busy || full"
+                @click="openInvites"
+                >{{ full ? '小组已满' : '邀请同学' }}</el-button
+              >
+            </div>
+          </GroupCard>
+          <section v-if="!own || data.requests.length || (leads && data.open)">
+            <p v-if="!own">你还没有加入小组。</p>
+            <template v-if="data.open && !own">
+              <el-button
+                type="primary"
+                :disabled="busy"
+                @click="
+                  promptAction('create', '填写小组名称（可选），编号由系统分配', 'name', {}, false)
+                "
+                >创建小组</el-button
+              >
+              <h4 v-if="data.available.length">正在招募的小组</h4>
+              <div v-for="group in data.available" :key="group.id" class="formation-row">
+                <span
+                  >{{ group.name }} · 组长 {{ group.leader_name }} · {{ group.size }}/{{
+                    data.max_size
+                  }}
+                  人</span
+                >
+                <el-button
+                  :disabled="busy || !!pendingGroups.get(group.id)"
+                  @click="act('request', { group_id: group.id })"
+                >
+                  {{ pendingGroups.get(group.id) || '申请加入' }}
+                </el-button>
+              </div>
+            </template>
+            <h4 v-if="data.requests.length || (leads && data.open)">申请与邀请</h4>
+            <p v-if="leads && data.open && !data.requests.length" class="hint">
+              暂无待处理的申请或邀请
+            </p>
+            <div v-for="row in data.requests" :key="row.id" class="formation-row">
+              <span v-if="leads"
+                >{{ row.kind === 'invite' ? '已邀请' : '申请加入' }} · {{ row.student_name }}
+                {{ row.student_username }}</span
+              >
+              <span v-else
+                >{{ row.kind === 'invite' ? '收到邀请' : '已申请' }} · {{ row.group_name }} · 组长
+                {{ row.leader_name }}</span
+              >
+              <template
+                v-if="
+                  row.kind === 'invite'
+                    ? row.student_id === data.user_id
+                    : leads && row.group_id === own?.id
+                "
+              >
+                <el-button :disabled="busy" @click="act('accept', { request_id: row.id })"
+                  >同意</el-button
+                >
+                <el-button :disabled="busy" @click="act('reject', { request_id: row.id })"
+                  >拒绝</el-button
+                >
+              </template>
+              <small v-else>等待处理</small>
+            </div>
+          </section>
         </div>
+        <el-dialog
+          v-if="canInvite"
+          v-model="inviting"
+          title="邀请同学"
+          width="min(520px, 94vw)"
+          append-to-body
+        >
+          <p>{{ own.name }} · {{ own.members.length }}/{{ data.max_size }} 人</p>
+          <el-input v-model="search" clearable placeholder="输入姓名或学号搜索" />
+          <div class="invite-list">
+            <p v-if="!candidates.length" class="hint">
+              {{ data.ungrouped.length ? '没有匹配的同学' : '暂无可邀请的同学' }}
+            </p>
+            <div v-for="row in candidates" :key="row.id" class="formation-row">
+              <span>{{ row.name }} · {{ row.username }}</span>
+              <el-button
+                size="small"
+                :disabled="busy || !!row.pending"
+                @click="act('invite', { group_id: own.id, student_id: row.id })"
+                >{{
+                  row.pending === 'invite' ? '已邀请' : row.pending ? '已申请' : '发送邀请'
+                }}</el-button
+              >
+            </div>
+          </div>
+        </el-dialog>
       </template>
     </template>
     <p v-else>正在加载组队信息…</p>
@@ -394,25 +475,31 @@ function completeFormation() {
 .formation-head h3 {
   margin: 0;
 }
-.formation-actions .el-select {
-  width: min(260px, 100%);
+.student-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 24px;
+  align-items: start;
 }
-.formation-roster {
-  margin: 14px 0;
-  padding: 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-surface-subtle);
+.student-columns h4 {
+  margin: 0 0 12px;
 }
-.formation-roster-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 10px;
+.formation-actions {
+  margin-top: 14px;
+  justify-content: space-between;
 }
-.formation-roster-head h4 {
-  margin: 0;
+.invite-list {
+  margin-top: 12px;
+  max-height: 45vh;
+  overflow: auto;
+}
+.formation-row span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .student-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .formation-row {
   padding: 8px 0;

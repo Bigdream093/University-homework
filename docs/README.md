@@ -30,7 +30,7 @@
 | [008-notices.md](specs/008-notices.md)               | 通知草稿、立即发布、撤回与重新发布、阅读版本和读者统计                                           |
 | [009-materials.md](specs/009-materials.md)           | 上传、替换和删除资料，调整资料顺序（保存后师生共用），下载和查看已下载文件                         |
 | [010-deploy.md](specs/010-deploy.md) · [部署操作手册](../release/deploy/README.md) | NAS、Windows 与浏览器入口、运行维护、交付校验和测试 |
-| [011-help.md](specs/011-help.md)                     | 登录帮助、师生手册目录、章节链接、Markdown 加载与渲染、发布及测试                                 |
+| [011-help.md](specs/011-help.md)                     | 登录帮助、学生手册目录、章节链接、Markdown 加载与渲染、发布及测试                                 |
 
 ## 怎样理解文件类别
 

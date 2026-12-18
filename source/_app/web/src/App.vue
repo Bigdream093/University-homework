@@ -2,6 +2,10 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { clearSession, readSession } from '../../../_shared/web/shared/base/session/userSession.js'
+import {
+  isDesktopWindow,
+  replaceWithIdentityPage,
+} from '../../../_shared/web/shared/base/session/identityNavigation.js'
 const route = useRoute(),
   router = useRouter()
 const user = computed(() => readSession()?.user ?? null)
@@ -17,7 +21,11 @@ function home() {
 }
 function logout() {
   clearSession()
-  router.push('/login')
+  if (isDesktopWindow()) {
+    replaceWithIdentityPage(router, '/login')
+    return
+  }
+  void router.push('/login')
 }
 </script>
 
@@ -39,7 +47,7 @@ function logout() {
       </button>
       <nav id="main-navigation" :class="{ 'mobile-open': menuOpen }" @click="menuOpen = false">
         <button @click="home">{{ user.role === 'teacher' ? '课程管理' : '我的课程' }}</button
-        ><button @click="router.push('/help')">帮助</button
+        ><button v-if="user.role === 'student'" @click="router.push('/help')">帮助</button
         ><button @click="router.push('/password')">修改密码</button>
       </nav>
       <div class="user-chip">

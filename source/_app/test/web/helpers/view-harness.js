@@ -96,7 +96,7 @@ function stub(tag) {
         Vue.h(
           tag,
           { ...attrs, ...('model-value' in attrs ? { modelValue: attrs['model-value'] } : {}) },
-          [slots.default?.(), slots.footer?.()],
+          [slots.default?.(), slots.footer?.(), slots.suffix?.()],
         ),
   }
 }
@@ -110,6 +110,7 @@ export async function mountView(
     failure,
     dependencies = {},
     desktopBridge,
+    protocol,
     nativeDownloads,
     resetStorage = true,
     confirm = async () => {},
@@ -126,6 +127,7 @@ export async function mountView(
   const globals = {
     window: {
       kexuDesktop: desktopBridge,
+      ...(protocol ? { location: { protocol } } : {}),
       mohenDesktop: nativeDownloads,
       addEventListener() {},
       removeEventListener() {},
@@ -136,6 +138,9 @@ export async function mountView(
       clearTimeout,
     },
     document: {
+      hidden: false,
+      addEventListener() {},
+      removeEventListener() {},
       body: { appendChild() {} },
       createElement() {
         return {
@@ -244,9 +249,9 @@ export async function mountView(
   // Compile extracted feature components and composables with the same host mocks.
   // Existing unrelated widgets stay stubbed so these remain focused interaction tests.
   const features =
-    /^(GroupSnapshot|GroupMemberList|CourseAssignmentForm|CourseAssignmentsPanel|CourseStuManage|CourseGradeTable|CourseGradeSettings|GradeWorkspace|SubmissionTable|RequiredAnswerContent|StudentSubmissionEditor|StudentSubmissionStatus|StudentSubmissionReceipt|LoadErrorRetry)\.vue$/
+    /^(GroupSnapshot|GroupCard|GroupMemberList|CourseAssignmentForm|CourseAssignmentsPanel|CourseStuManage|CourseGradeTable|CourseGradeSettings|CourseGradeImport|GradeWorkspace|SubmissionTable|RequiredAnswerContent|StudentSubmissionEditor|StudentSubmissionStatus|StudentSubmissionReceipt|LoadErrorRetry)\.vue$/
   const modules =
-    /^(useCourseSummary|useGradeSettings|useSummaryPreviews|useSummaryWorkspace|useSubmissionList|useAssignmentDownloads|useDownload|useAsyncList|useSubmitGuard|useSubmitDraft|useSubmitPolicy|useSubmitFlow|useSubmitPage|useServerClock)\.js$/
+    /^(useCourseSummary|useGradeImport|useGradeSettings|useSummaryPreviews|useSummaryWorkspace|useSubmissionList|useAssignmentDownloads|useDownload|useAsyncList|useSubmitGuard|useSubmitDraft|useSubmitPolicy|useSubmitFlow|useSubmitPage|useServerClock)\.js$/
   const sources = [source]
   const cache = new Map()
   async function compileFile(url, isVue) {
@@ -283,6 +288,14 @@ export async function mountView(
         localDeps[specifier] = await compileFile(new URL(specifier, url), false)
       else localDeps[specifier] = await import(new URL(specifier, url))
     }
+    for (const [, specifier] of code.matchAll(/import\(\s*['"]([^'"]+\.vue)['"]\s*\)/g)) {
+      const name = specifier.split('/').at(-1)
+      localDeps[specifier] ??= localDeps[name] ?? {
+        default: features.test(name)
+          ? await compileFile(new URL(specifier, url), true)
+          : stub(name.replace('.vue', '')),
+      }
+    }
     const executable = code.replace(
       /import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?/g,
       (_, bindings, specifier) => {
@@ -308,9 +321,14 @@ export async function mountView(
         return declarations.join(';\n') + ';'
       },
     )
+    const mockedDynamicImports = executable.replace(
+      /import\(\s*(['"])([^'"]+\.vue)\1\s*\)/g,
+      (_, quote, specifier) =>
+        'Promise.resolve({ __esModule: true, ...deps[' + JSON.stringify(specifier) + '] })',
+    )
     const result = new Function(
       'deps',
-      executable + '\nreturn ' + (isVue ? 'component' : '{' + exports.join(',') + '}'),
+      mockedDynamicImports + '\nreturn ' + (isVue ? 'component' : '{' + exports.join(',') + '}'),
     )(localDeps)
     cache.set(url.href, result)
     return result

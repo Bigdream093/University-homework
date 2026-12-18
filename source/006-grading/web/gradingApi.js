@@ -6,6 +6,7 @@ export function buildGradingItem(row) {
     id: row.id,
     kind: row.kind || (String(row.api_base || '').startsWith('/group-') ? 'group' : 'individual'),
     expected_status: row.status,
+    ...(row.grade_version != null && { expected_grade_version: row.grade_version }),
     expected_submit_count: row.submit_count,
   }
 }

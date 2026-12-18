@@ -32,6 +32,7 @@ test('提交页：服务器判为迟交后，异步时钟校准不会清掉迟�
   })
 
   await input(nodes(view.root, 'el-input')[0], '迟交答案')
+  await input(nodes(view.root, 'FileDropZone')[0], new File(['ok'], 'work.txt'))
   await click(button(view, '仍要迟交'))
   assert.ok(nodes(view.root, 'el-alert').some((node) => node.props.title === '作业已超过截止时间'))
 

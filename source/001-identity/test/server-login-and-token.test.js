@@ -5,22 +5,24 @@ const username = '20260001'
 const courses = (token) =>
   request(app).get('/api/my/courses').set('Authorization', `Bearer ${token}`)
 
-test('登录：学生初始密码有效，凭证有效期为 24 小时', async (t) => {
+test('[core-01] 登录与角色授权：学生凭证有效期为 24 小时', async (t) => {
   const {
     body: { token, user },
   } = await loginForTest(request, app, username)
   assert.equal(user.role, 'student')
   assert.equal(user.username, username)
+  await request(app).get('/api/my/courses').expect(401)
+  await courses('invalid').expect(401)
   await courses(token).expect(200)
+  await request(app)
+    .get('/api/courses')
+    .set('Authorization', 'Bearer ' + token)
+    .expect(403)
 
   const { exp, iat } = jwt.decode(token)
   assert.equal(exp - iat, 24 * 60 * 60)
   t.mock.method(Date, 'now', () => exp * 1000)
   await courses(token).expect(401)
-})
-
-test('凭证：无效凭证返回 401', async () => {
-  await courses('invalid').expect(401)
 })
 
 test('账号：停用后拒绝登录和已签发的凭证', async () => {

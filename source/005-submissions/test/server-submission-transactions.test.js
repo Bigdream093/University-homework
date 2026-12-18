@@ -87,6 +87,7 @@ test('已评分提交锁定学生自行修改，教师退回后更正不占自�
       {
         ...submissionItem(second.body.api_base),
         expected_status: 'graded',
+        expected_grade_version: 1,
         expected_submit_count: 2,
       },
     ],
@@ -96,6 +97,8 @@ test('已评分提交锁定学生自行修改，教师退回后更正不占自�
   assert.equal(corrected.status, 201, corrected.text)
   assert.equal(corrected.body.status, 'submitted')
   assert.equal(corrected.body.submit_count, 3)
+  const history = await call('alice', 'get', second.body.api_base + '/history')
+  assert.deepEqual(history.map((row) => row.was_returned), [0, 1, 0])
   assert.equal(corrected.body.resubmit_count, 1)
   assert.equal(
     db.prepare('SELECT score,status FROM submissions WHERE id=?').get(second.body.id).score,

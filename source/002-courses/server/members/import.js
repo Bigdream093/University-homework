@@ -45,16 +45,13 @@ export async function importStudents(buffer, courseId) {
   const courseStatus = db.prepare('SELECT status FROM courses WHERE id=?').get(courseId)?.status
   if (courseStatus !== 'active') fail(409, '课程已归档或不存在')
   const credentialsByUser = new Map()
-  const temporaryCredentials = []
   await Promise.all(
     orderedRows.map(async (row) => {
       const user = db.prepare('SELECT * FROM users WHERE username=?').get(row.username)
       if (!user || (user.role === 'student' && user.status === 'disabled')) {
-        const credentials = studentPassword({ initial: !user })
         credentialsByUser.set(row.username, {
-          ...credentials,
           accountId: user?.id,
-          hash: await bcrypt.hash(credentials.password, 10),
+          hash: await bcrypt.hash(studentPassword, 10),
         })
       }
     }),
@@ -79,8 +76,6 @@ export async function importStudents(buffer, courseId) {
             "INSERT INTO users(username,password_hash,name,role,created_at) VALUES(?,?,?,'student',datetime('now','+08:00'))",
           )
           .run(username, credentials.hash, name)
-        if (credentials.temporary)
-          temporaryCredentials.push({ username, password: credentials.password })
         user = { id: info.lastInsertRowid }
         result.created++
       }
@@ -96,8 +91,6 @@ export async function importStudents(buffer, courseId) {
         reactivateDetachedStudent(user, credentials)
         user.status = 'active'
         result.reactivated++
-        if (credentials.temporary)
-          temporaryCredentials.push({ username, password: credentials.password })
       }
       db.prepare(
         "INSERT INTO course_students(course_id,student_id,sort_order,joined_at) VALUES(?,?,?,datetime('now','+08:00'))",
@@ -105,5 +98,5 @@ export async function importStudents(buffer, courseId) {
       result.joined++
     })
   }).immediate()
-  return temporaryCredentials.length ? { ...result, temporaryCredentials } : result
+  return result
 }

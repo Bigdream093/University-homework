@@ -25,6 +25,28 @@ const { default: api } = await import('../web/shared/base/api/apiRequest.js')
 
 const { useUpload } = await import('../web/shared/files/upload/useUpload.js')
 
+test('upload estimate ignores paused time and resumed bytes', async (t) => {
+  const { useChunkUpload } = await import('../web/shared/files/upload/useChunkUpload.js')
+  let now = 1000
+  t.mock.method(Date, 'now', () => now)
+  const upload = useChunkUpload()
+  const mb = 1024 ** 2
+  upload.total.value = 100 * mb
+  upload.phase.value = 'uploading'
+  now += 1000
+  upload.loaded.value = 2 * mb
+  assert.match(upload.estimate.value, /2\.0 MB\/s.*49 秒/)
+  upload.phase.value = 'paused'
+  assert.equal(upload.estimate.value, '')
+  now += 120000
+  upload.phase.value = 'uploading'
+  now += 1000
+  upload.loaded.value = 3 * mb
+  assert.match(upload.estimate.value, /1\.0 MB\/s.*1 分 37 秒/)
+  upload.phase.value = 'saving'
+  assert.equal(upload.estimate.value, '')
+})
+
 test('cancelled wait queries completion; current upload is protected from double click', async () => {
   const transfer = useUpload(),
     originalRequest = api.request,

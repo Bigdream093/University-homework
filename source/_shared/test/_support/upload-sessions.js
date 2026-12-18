@@ -76,7 +76,7 @@ async function fixture() {
       type: 'document',
       status: 'published',
       total_score: 100,
-      max_file_mb: 20,
+      max_file_mb: 30,
       allow_resubmit_count: 0,
     },
     201,

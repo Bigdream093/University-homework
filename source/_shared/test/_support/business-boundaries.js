@@ -54,7 +54,7 @@ async function fixture() {
   const teacher = user('teacher'),
     student = user('student'),
     outsider = user('teacher')
-  const course = await call(teacher, 'post', '/courses', { name: '边界测试' }, 201)
+  const course = await call(teacher, 'post', '/courses', { group_enabled: true, name: '边界测试' }, 201)
   db.prepare('INSERT INTO course_students(course_id,student_id) VALUES(?,?)').run(
     course.id,
     student.id,
@@ -70,7 +70,7 @@ async function assignment(f, body = {}) {
     {
       assignment_summary: '作业任务说明',
       title: '边界作业',
-      type: 'online',
+      type: 'document',
       status: 'published',
       deadline: '2099-01-01 00:00:00',
       ...body,

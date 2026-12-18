@@ -61,7 +61,7 @@ test('F14 preview images: required, magic-byte validated, counted, replaced on o
       status: 'published',
       allow_resubmit_count: -1,
       deadline: '2099-01-01 00:00:00',
-      max_file_mb: 200,
+      max_file_mb: 250,
       allowed_extensions: 'dwg',
       require_preview_image: true,
       preview_max_count: 2,

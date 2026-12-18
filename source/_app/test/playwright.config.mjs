@@ -21,7 +21,7 @@ export default defineConfig({
     actionTimeout: 15_000,
     baseURL: external || local,
     browserName: 'chromium',
-    channel: 'chromium',
+    channel: process.env.BROWSER_TEST_CHANNEL || 'chromium',
     viewport: { width: 1440, height: 1000 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

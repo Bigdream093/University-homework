@@ -126,6 +126,36 @@ export function recoverOperations() {
   }
   processCleanupBatch()
 }
+export const submissionSessionKind = 'submission-session'
+
+// Called inside the existing saveSubmission transaction, not as a separate write.
+export function rememberSubmissionSession(session, result) {
+  const at = nowText()
+  const receipt = Object.fromEntries(
+    [
+      'id',
+      'receipt_no',
+      'submitted_at',
+      'is_late',
+      'display_file_name',
+      'file_name',
+      'preview_count',
+      'api_base',
+    ].map((key) => [key, result[key]]),
+  )
+  db.prepare(
+    "INSERT INTO operation_requests(actor_id,kind,target_id,request_id,state,result_json,created_at,updated_at) VALUES(?,?,?,?,'succeeded',?,?,?)",
+  ).run(
+    session.actor_id,
+    submissionSessionKind,
+    session.assignment_id,
+    session.id,
+    JSON.stringify(receipt),
+    at,
+    at,
+  )
+}
+
 export function getOperationStatus(actor, kind, target, key) {
   const row = db
     .prepare(

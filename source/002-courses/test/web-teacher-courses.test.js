@@ -137,6 +137,7 @@ test('教师建课校验学期，日常教学刷新列表，作业发布进入�
       assert.equal(posted.url, '/courses')
       assert.deepEqual(JSON.parse(posted.data), {
         name: createdCourse.name,
+        group_enabled: false,
         code: 'PLAN301',
         semester: createdCourse.semester,
         ...(type === 'temporary' ? { course_type: type } : {}),
@@ -185,4 +186,75 @@ test('教师：从往期课程新建也按年份和季节拼装新学期', async
     name: '城市空间设计（新一届）',
     semester: '2027 秋季',
   })
+})
+
+test('编辑课程回填并独立保存，保留统计与历史学期，取消不改卡片', async () => {
+  const view = await mountView('source/002-courses/web/TchCourses.vue', {
+    response: ({ method, data }) =>
+      method === 'put'
+        ? { semester: '旧学期', ...JSON.parse(data) }
+        : [
+            { ...course, code: 'C101' },
+            { ...course, id: 8, course_type: 'temporary', semester: '旧学期' },
+          ],
+  })
+  const click = async (label, index = 0) => {
+    await findNodes(view.root, 'el-button')
+      .filter((n) => textOf(n).trim() === label)
+      [index].props.onClick()
+    await settle()
+  }
+  const inputs = () => findNodes(view.root, 'el-input')
+  await click('编辑')
+  assert.deepEqual(
+    inputs().map((n) => n.props.modelValue),
+    [course.name, '2026', 'C101'],
+  )
+  assert.equal(findNodes(view.root, 'el-select')[0].props.modelValue, '秋季')
+  inputs()[0].props['onUpdate:modelValue']('草稿')
+  await click('取消')
+  assert.doesNotMatch(textOf(view.root), /草稿/)
+  await click('编辑')
+  const options = () => findNodes(view.root, 'el-radio-group').filter((n) => n.props['aria-label'])
+  const [groupOption, purposeOption] = options()
+  assert.deepEqual(
+    options().map((n) => n.props['aria-label']),
+    ['是否启用分组作业', '课程用途'],
+  )
+  assert.equal(groupOption.props.modelValue, false)
+  assert.equal(purposeOption.props.modelValue, 'regular')
+  groupOption.props['onUpdate:modelValue'](true)
+  purposeOption.props['onUpdate:modelValue']('temporary')
+  inputs()[0].props['onUpdate:modelValue']('新课程')
+  inputs()[1].props['onUpdate:modelValue']('2028')
+  inputs()[2].props['onUpdate:modelValue']('')
+  await click('保存修改')
+  assert.match(textOf(findNodes(view.root, 'article')[0]), /作业发布.*新课程.*2028 秋季.*2学生/s)
+  await click('编辑', 1)
+  assert.equal(options()[1].props.modelValue, 'temporary')
+  options()[1].props['onUpdate:modelValue']('regular')
+  inputs()[2].props['onUpdate:modelValue']('B2')
+  await click('保存修改')
+  assert.match(textOf(findNodes(view.root, 'article')[1]), /日常教学.*旧学期.*B2/s)
+  const puts = view.requests.filter((r) => r.method === 'put')
+  assert.deepEqual(
+    puts.map((r) => r.url),
+    ['/courses/7', '/courses/8'],
+  )
+  assert.deepEqual(JSON.parse(puts[0].data), {
+    group_enabled: true,
+    course_type: 'temporary',
+    name: '新课程',
+    semester: '2028 秋季',
+    code: '',
+  })
+  assert.deepEqual(JSON.parse(puts[1].data), {
+    group_enabled: false,
+    course_type: 'regular',
+    name: course.name,
+    code: 'B2',
+  })
+  await click('新建课程')
+  assert.equal(inputs()[0].props.modelValue, '')
+  view.dispose()
 })

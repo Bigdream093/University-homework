@@ -37,6 +37,7 @@ defineEmits(['edit'])
         <dd>
           {{ submission.submitted_at || '—' }}
           <span v-if="submission.is_late" class="late">（迟交）</span>
+          <span v-else-if="submission.is_late === 0 || submission.is_late === false">（准时）</span>
         </dd>
       </div>
       <div v-if="context.group">

@@ -6,7 +6,6 @@ export function createAssignmentForm() {
     assignment_summary: '',
     description: '',
     required_questions: [],
-    type: 'document',
     deadline: '',
     counts_toward_grade: true,
     total_score: 100,

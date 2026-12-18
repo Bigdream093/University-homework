@@ -1,16 +1,25 @@
 <script setup>
-import { nextTick, onScopeDispose, ref } from 'vue'
+import { defineAsyncComponent, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LoadErrorRetry from '../../_shared/web/shared/ui/list/LoadErrorRetry.vue'
 import { useAsyncList } from '../../_shared/web/shared/ui/list/useAsyncList.js'
 import { useRefresh } from '../../_shared/web/shared/ui/list/useRefresh.js'
 import { useCollapse } from '../../_shared/web/shared/ui/interaction/useCollapse.js'
 import api, { messageOf } from '../../_shared/web/shared/base/api/apiRequest.js'
-import RichTextEditor from '../../_shared/web/shared/ui/content/RichTextEditor.vue'
 import RichTextContent from '../../_shared/web/shared/ui/content/RichTextContent.vue'
-import { editableRichText } from '../../_shared/web/shared/ui/content/richText.js'
+import { editableRichText, confirmDiscard } from '../../_shared/web/shared/ui/content/richText.js'
 import { isDialogDismissal } from '../../_shared/web/shared/ui/interaction/dialog.js'
+const RichTextEditor = defineAsyncComponent(
+  () => import('../../_shared/web/shared/ui/content/RichTextEditor.vue'),
+)
 const imageBusy = ref(false)
+let initialForm
+async function closeEditor() {
+  if (saving.value) return
+  if (!(await confirmDiscard(form.value, initialForm, imageBusy.value, ElMessageBox.confirm)))
+    return
+  dialog.value = false
+}
 const saving = ref('')
 const editingPublished = ref(false)
 const noticeCard = useCollapse()
@@ -29,6 +38,7 @@ const props = defineProps({
     validator: (mode) => ['teacher', 'student'].includes(mode),
   },
   readonly: Boolean,
+  active: { type: Boolean, default: true },
 })
 const dialog = ref(false),
   dialogTitle = ref('发布通知'),
@@ -39,6 +49,8 @@ const dialog = ref(false),
 const emit = defineEmits(['unread-count'])
 // 学生列表接口只返回 160 字摘要，展开时按需拉取完整正文。
 const details = ref({})
+const detailStates = ref({})
+let listRevisions = new Map()
 // 序号按通知 ID 管理，过期响应不会覆盖当前通知状态。
 const readSequences = new Map()
 const detailRequests = new Map()
@@ -78,7 +90,24 @@ const {
             : [],
         ),
       )
+      detailStates.value = Object.fromEntries(
+        data.flatMap((notice) =>
+          detailStates.value[notice.id]?.revision === notice.content_revision
+            ? [[notice.id, detailStates.value[notice.id]]]
+            : [],
+        ),
+      )
+      const updated = data.filter(
+        (notice) =>
+          listRevisions.has(notice.id) && listRevisions.get(notice.id) !== notice.content_revision,
+      )
+      listRevisions = new Map(data.map((notice) => [notice.id, notice.content_revision]))
       emitUnreadCount(data)
+      if (props.active) {
+        for (const notice of updated) {
+          if (noticeCard.isOpen(notice.id)) void showDetail(notice)
+        }
+      }
     },
   },
 )
@@ -95,7 +124,8 @@ async function noticeDetail(notice) {
   }
 }
 function activeRead(notice, sequence) {
-  if (sequence !== readSequences.get(notice.id) || !noticeCard.isOpen(notice.id)) return
+  if (!props.active || sequence !== readSequences.get(notice.id) || !noticeCard.isOpen(notice.id))
+    return
   return notices.value.find(
     (item) =>
       item.id === notice.id &&
@@ -104,19 +134,48 @@ function activeRead(notice, sequence) {
   )
 }
 
-async function toggle(notice) {
+function toggle(notice) {
   noticeCard.toggle(notice.id)
   if (props.mode !== 'student') return
-  const sequence = nextSequence(notice.id)
-  if (!noticeCard.isOpen(notice.id)) {
-    delete details.value[notice.id]
+  if (noticeCard.isOpen(notice.id)) return showDetail(notice)
+  nextSequence(notice.id)
+  delete detailStates.value[notice.id]
+}
+
+watch(
+  () => props.active,
+  (active) => {
+    if (props.mode !== 'student') return
+    for (const notice of notices.value) {
+      if (!noticeCard.isOpen(notice.id)) continue
+      if (!active) {
+        nextSequence(notice.id)
+        if (detailStates.value[notice.id]?.loading) delete detailStates.value[notice.id]
+      } else if (
+        !detailStates.value[notice.id]?.error &&
+        (!details.value[notice.id] || !notice.is_read || notice.is_updated)
+      ) {
+        void showDetail(notice)
+      }
+    }
+  },
+)
+
+async function showDetail(notice) {
+  if (!props.active || notice.status !== 'published' || detailStates.value[notice.id]?.loading)
     return
-  }
-  if (notice.status !== 'published') return
+  const sequence = nextSequence(notice.id)
+  const revision = notice.content_revision
+  detailStates.value[notice.id] = { revision, loading: true }
   try {
-    const detail = await noticeDetail(notice)
+    const cached = details.value[notice.id]
+    const detail =
+      cached && cached.content_revision === notice.content_revision
+        ? cached
+        : await noticeDetail(notice)
     if (!activeRead(notice, sequence)) return
     if (detail.status !== 'published' || detail.content_revision !== notice.content_revision) {
+      detailStates.value[notice.id] = { revision, error: '通知已变化，请重试打开正文。' }
       await load()
       return
     }
@@ -132,14 +191,24 @@ async function toggle(notice) {
     emitUnreadCount()
   } catch (error) {
     if (!activeRead(notice, sequence)) return
-    if ([404, 409].includes(error.response?.status)) {
+    if (error.response?.status === 404) {
       notices.value = notices.value.filter((item) => item.id !== notice.id)
       delete details.value[notice.id]
+      delete detailStates.value[notice.id]
       emitUnreadCount()
       await load()
       return
     }
-    ElMessage.error(messageOf(error))
+    detailStates.value[notice.id] = {
+      revision,
+      error: details.value[notice.id]
+        ? '未能标记已读：' + messageOf(error)
+        : '正文加载失败：' + messageOf(error),
+    }
+    if (error.response?.status === 409) await load()
+  } finally {
+    if (sequence === readSequences.get(notice.id) && detailStates.value[notice.id]?.loading)
+      delete detailStates.value[notice.id]
   }
 }
 function open(notice, republish = false) {
@@ -153,6 +222,7 @@ function open(notice, republish = false) {
         pinned: Boolean(notice.pinned),
       }
     : { title: '', content: '', pinned: false }
+  initialForm = JSON.stringify(form.value)
   dialog.value = true
 }
 async function save(status) {
@@ -214,7 +284,10 @@ async function move(notice, direction) {
     ElMessage.error(messageOf(error))
   }
 }
-useRefresh(load)
+useRefresh(
+  load,
+  props.mode === 'student' ? { active: () => props.active, minInterval: 15000 } : undefined,
+)
 </script>
 <template>
   <div>
@@ -231,26 +304,36 @@ useRefresh(load)
         class="collapsible-card"
         :class="mode === 'teacher' ? 'assignment-card' : 'notice-card'"
       >
-        <div class="card-head" @click="toggle(notice)">
-          <div v-if="mode === 'student'" class="notice-badges">
-            <span v-if="notice.pinned" class="badge status-neutral">置顶</span>
-            <span
-              v-if="notice.status === 'published' && !notice.is_read"
-              class="badge status-primary"
-              >未读</span
-            >
-            <span v-if="notice.is_updated" class="badge status-info">已更新</span>
-          </div>
-
-          <template v-else>
-            <span
-              class="badge"
-              :class="notice.status === 'published' ? 'status-success' : 'status-neutral'"
-              >{{
-                { draft: '草稿', published: '已发布', withdrawn: '已撤回' }[notice.status]
-              }}</span
-            ><span v-if="notice.pinned" class="badge status-neutral">置顶</span>
-          </template>
+        <h3 v-if="mode === 'student'" class="notice-heading">
+          <button
+            type="button"
+            class="card-head notice-toggle"
+            :aria-expanded="noticeCard.isOpen(notice.id)"
+            :aria-controls="`notice-body-${courseId}-${notice.id}`"
+            @click="toggle(notice)"
+          >
+            <span class="notice-badges">
+              <span v-if="notice.pinned" class="badge status-neutral">置顶</span>
+              <span
+                v-if="notice.status === 'published' && !notice.is_read"
+                class="badge status-primary"
+                >未读</span
+              >
+              <span v-if="notice.is_updated" class="badge status-info">已更新</span>
+            </span>
+            <span class="notice-title">{{ notice.title }}</span>
+            <span class="hint card-meta">{{ brief(notice) }}</span>
+            <span class="card-chevron" aria-hidden="true">{{
+              noticeCard.isOpen(notice.id) ? '收起 ▲' : '展开 ▼'
+            }}</span>
+          </button>
+        </h3>
+        <div v-else class="card-head" @click="toggle(notice)">
+          <span
+            class="badge"
+            :class="notice.status === 'published' ? 'status-success' : 'status-neutral'"
+            >{{ { draft: '草稿', published: '已发布', withdrawn: '已撤回' }[notice.status] }}</span
+          ><span v-if="notice.pinned" class="badge status-neutral">置顶</span>
           <h3 class="card-title">{{ notice.title }}</h3>
           <span class="hint card-meta">{{ brief(notice) }}</span
           ><el-button-group v-if="mode === 'teacher'" @click.stop
@@ -273,14 +356,25 @@ useRefresh(load)
             noticeCard.isOpen(notice.id) ? '收起 ▲' : '展开 ▼'
           }}</span>
         </div>
-        <div v-if="noticeCard.isOpen(notice.id)" class="card-body">
+        <div
+          v-if="noticeCard.isOpen(notice.id)"
+          :id="mode === 'student' ? `notice-body-${courseId}-${notice.id}` : undefined"
+          class="card-body"
+        >
           <template v-if="mode === 'student'">
             <RichTextContent
               v-if="details[notice.id]"
               :content="details[notice.id].content"
               :format="details[notice.id].content_format"
             />
-            <p v-else class="notice-content" style="margin: 0">{{ notice.content_preview }}</p>
+            <p v-else class="notice-content">{{ notice.content_preview }}</p>
+            <p v-if="detailStates[notice.id]?.loading && !details[notice.id]" role="status">
+              正在加载正文…
+            </p>
+            <div v-else-if="detailStates[notice.id]?.error" class="notice-retry">
+              <span role="alert">{{ detailStates[notice.id].error }}</span>
+              <el-button size="small" @click="showDetail(notice)">重试</el-button>
+            </div>
           </template>
           <template v-else>
             <RichTextContent :content="notice.content" :format="notice.content_format" />
@@ -332,8 +426,9 @@ useRefresh(load)
       class="markdown-dialog"
       destroy-on-close
       :close-on-click-modal="false"
-      :close-on-press-escape="!imageBusy && !saving"
-      :show-close="!imageBusy && !saving"
+      :before-close="closeEditor"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
       ><el-form label-position="top" :disabled="Boolean(saving)"
         ><el-form-item label="标题"><el-input v-model="form.title" /></el-form-item
         ><el-form-item label="内容"
@@ -345,7 +440,7 @@ useRefresh(load)
             @busy="imageBusy = $event" /></el-form-item
         ><el-checkbox v-model="form.pinned">置顶显示</el-checkbox></el-form
       ><template #footer
-        ><el-button :disabled="imageBusy || Boolean(saving)" @click="dialog = false">取消</el-button
+        ><el-button :disabled="Boolean(saving)" @click="closeEditor">取消</el-button
         ><el-button
           v-if="!editingPublished"
           :disabled="readonly || imageBusy || Boolean(saving)"
@@ -395,7 +490,34 @@ useRefresh(load)
 .notice-card h3 {
   margin: 0;
 }
+.notice-heading {
+  margin: 0;
+}
+.notice-toggle {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.notice-toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+}
+.notice-title {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.notice-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .notice-content {
+  margin: 0;
   white-space: pre-wrap;
   line-height: 1.8;
   color: var(--color-text-secondary);

@@ -49,6 +49,24 @@ export function courseGroupsWithMembers(courseId) {
   return groups.map((group) => ({ ...group, members: membersByGroup.get(group.id) }))
 }
 
+export function studentGroupActionCounts(studentId, courseId = null) {
+  const scope = courseId == null ? '' : 'AND c.id=@courseId'
+  const rows = db
+    .prepare(
+      `SELECT c.id AS course_id, count(*) AS pending_count
+      FROM course_students cs JOIN courses c ON c.id=cs.course_id
+      JOIN group_formation gf ON gf.course_id=c.id AND gf.state='open'
+      JOIN course_groups g ON g.course_id=c.id
+      JOIN group_join_requests r ON r.group_id=g.id
+      WHERE cs.student_id=@studentId AND c.group_enabled=1 AND c.status='active' ${scope}
+        AND ((r.kind='invite' AND r.student_id=@studentId)
+          OR (r.kind='request' AND g.leader_id=@studentId))
+      GROUP BY c.id`,
+    )
+    .all({ studentId, courseId })
+  return new Map(rows.map(({ course_id, pending_count }) => [course_id, pending_count]))
+}
+
 export function courseGroupingIssue(groups, active, rules) {
   if (!active.size) return '课程没有有效在课的学生。'
   const assigned = new Set()

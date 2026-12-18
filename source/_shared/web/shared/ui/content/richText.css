@@ -1,0 +1,92 @@
+.rich-document {
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  text-align: left;
+}
+.rich-document p {
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0 0 8px;
+}
+.rich-document p:empty:before {
+  content: '\00a0';
+}
+.rich-document h1,
+.rich-document h2,
+.rich-document h3,
+.rich-document h4 {
+  margin: 14px 0 8px;
+  font-weight: 700;
+}
+.rich-document h1 {
+  font-size: 24px;
+}
+.rich-document h2 {
+  font-size: 20px;
+}
+.rich-document h3 {
+  font-size: 18px;
+}
+.rich-document > :first-child {
+  margin-top: 0;
+}
+.rich-document :is(ul, ol) {
+  padding-left: 24px;
+}
+.rich-document a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.rich-document pre {
+  padding: 14px;
+  overflow-x: auto;
+  background: var(--color-surface-subtle);
+  white-space: pre;
+}
+.rich-document blockquote {
+  margin-left: 0;
+  border-left: 4px solid var(--color-border);
+  padding-left: 14px;
+  color: var(--color-text-secondary);
+}
+.rich-document .tableWrapper {
+  overflow-x: auto;
+}
+.rich-document table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 100%;
+  margin: 12px 0;
+}
+.rich-document :is(td, th) {
+  position: relative;
+  vertical-align: top;
+  padding: 8px 12px;
+  min-width: 64px;
+  border: 1px solid var(--color-border-control);
+  text-align: left;
+}
+.rich-document th {
+  background: var(--color-surface-subtle);
+  font-weight: 600;
+}
+.rich-document :is(td, th) p:last-child {
+  margin-bottom: 0;
+}
+.rich-text-content.rich-document img {
+  float: none;
+  margin: 12px auto;
+}
+.rich-document .image-frame[data-align='center'] {
+  margin-inline: auto;
+}
+.rich-document .image-frame[data-align='right'],
+.rich-text-content.rich-document img[align='right'] {
+  margin-inline: auto 0;
+}
+.rich-text-content.rich-document img[align='left'] {
+  margin-inline: 0 auto;
+}

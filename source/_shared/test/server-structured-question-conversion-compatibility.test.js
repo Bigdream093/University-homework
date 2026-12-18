@@ -9,7 +9,7 @@ test('结构化题目与答案在服务端转换，旧存储格式、草稿恢�
     await call(teacher, 'post', '/courses/' + course.id + '/assignments').send({
       assignment_summary: '作业任务说明',
       title: '必答题作业',
-      type: 'online',
+      type: 'document',
       status: 'published',
       required_questions: questions,
     })
@@ -18,23 +18,24 @@ test('结构化题目与答案在服务端转换，旧存储格式、草稿恢�
   const wire = JSON.stringify({ answers: { q1: '2小时' } })
   const metadata = { content: wire, answer_question: a.required_answer }
   await call(student, 'post', '/assignments/' + a.id + '/submission-check')
-    .send({ metadata, files: [] })
+    .send({ metadata, files: [{ role: 'source', name: 'work.txt', size: 2 }] })
     .expect(200)
   await call(student, 'post', '/assignments/' + a.id + '/submission-check')
     .send({
       metadata: { ...metadata, content: JSON.stringify({ answers: { q1: '超过三个字' } }) },
-      files: [],
+      files: [{ role: 'source', name: 'work.txt', size: 2 }],
     })
     .expect(400)
   await call(student, 'post', '/assignments/' + a.id + '/submission-check')
     .send({
       metadata: { ...metadata, content: JSON.stringify({ answers: { other: '答案' } }) },
-      files: [],
+      files: [{ role: 'source', name: 'work.txt', size: 2 }],
     })
     .expect(400)
   const submitted = (
     await call(student, 'post', '/assignments/' + a.id + '/submit')
-      .send({ ...metadata, base_version: 0 })
+      .field({ ...metadata, base_version: 0 })
+      .attach('file', Buffer.from('ok'), 'work.txt')
       .expect(201)
   ).body
   const stored = db.prepare('SELECT content FROM submissions WHERE id=?').get(submitted.id).content

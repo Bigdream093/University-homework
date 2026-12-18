@@ -2,14 +2,26 @@
 
 ## 作业发布
 
-教师先填写作业摘要，设置作业要求和截止时间，再发布给学生。小组作业发布前须从已锁定的课程分组生成全班成员快照，首次发布后以该快照确定本次作业的分组。学生从课程作业面板查看作业和有效截止。获准的延期会更新有效截止，关闭作业后仍可在课程列表查看，重新发布可恢复提交入口。
+| 教师操作 | 保存结果 | 学生能否看到 |
+| --- | --- | --- |
+| 名单弹窗点「确定」 | 调整带回编辑页，尚未写入服务器 | 否 |
+| 新建或编辑草稿点「保存」 | 保存作业及本次名单 | 否 |
+| 点「发布」 | 个人作业直接发布，分组作业点「确认发布」后固定名单 | 是 |
+| 编辑已发布作业点「保存」 | 更新要求，保留已交记录和固定名单 | 是 |
+| 点「关闭」 | 停止接收提交，保留查看入口 | 在历史作业中可见 |
+
+**课程分组**决定新作业的初始名单。启用分组并在「分组」页锁定全班名单后，才能创建和首次发布分组作业。
+
+**作业名单**只用于本次作业。发布前可调整，发布后固定。更换指定提交人不改变组员或成绩归属。关闭后重新发布沿用原名单。
 
 ## 1. 模块功能
 
+「复制」复用作业编辑表单和新建接口，发送 `copy_from_id`，仅允许同课程保存草稿。复制时清空截止时间和历史锁定状态，按当前分组加载名单。允许保留源作业旧文件大小档位。成绩权重、期末标记、延期、提交和评分不复制。
+
 ### 教师模块
 
-1. **创建和编辑作业**　填写作业摘要，设置文件或在线作业、题目、分组方式、截止与重交规则，并决定是否参与评分。
-2. **生成和维护作业成员快照**　以已锁定的课程分组生成全班快照，按作业提交策略维护指定提交人。
+1. **创建和编辑作业**　填写作业摘要，设置必答题目、分组方式、截止与重交规则，并决定是否参与评分。
+2. **查看和调整作业名单**　以已锁定的课程分组自动带入全班名单，按作业提交策略维护指定提交人。
 3. **发布和关闭作业**　发布草稿、关闭提交入口，或重新发布已关闭的作业。
 4. **批准和拒绝延期**　处理待审批申请，批准后更新有效截止，拒绝时填写说明。
 5. **排序和删除作业**　调整课程中的作业顺序，或删除作业及关联提交和文件。
@@ -24,15 +36,13 @@
 
 ### 页面状态与显示规则
 
-在教师和学生的作业面板中，先按作业发布状态确认卡片是否显示、教师能执行哪些动作，再按作业方式和延期状态解释卡片细节与有效截止。
-
 | 作业状态 | 教师卡片和编辑入口 | 学生卡片和提交入口 |
 | --- | --- | --- |
-| 草稿 | 显示「草稿」，可编辑、发布或删除。分组作业可先生成或更新成员快照 | 学生列表不显示 |
+| 草稿 | 显示「草稿」，可编辑、发布或删除。分组作业可调整本次名单 | 学生列表不显示 |
 | 已发布 | 显示「已发布」，可查看提交或关闭。小组作业首次发布后固定成员名单 | 可查看要求与有效截止，可进入作业提交页 |
 | 已关闭 | 显示「已关闭」，可查看提交或重新发布 | 可查看作业与提交状态 |
 
-教师在进行中课程可操作上述状态按钮。课程归档时，作业状态仍可见，卡片修改、发布、关闭和排序入口不可操作。个人作业的未交统计按人显示，小组作业按组显示，且卡片增加「成员快照」入口。名单固定后，指定提交人仍可按规则更换。
+教师在进行中课程可操作上述状态按钮。课程归档时，作业状态仍可见，卡片修改、发布、关闭和排序入口不可操作。个人作业的未交统计按人显示，小组作业按组显示，且卡片增加「作业名单」入口。名单固定后，指定提交人仍可按规则更换。
 
 ### 教师模块
 
@@ -40,41 +50,81 @@
 
 [![教师课程作业页全览](../assets/screenshots/004-teacher-overview.png)](../assets/screenshots/004-teacher-overview.png)
 
-图为日常教学课程的「作业管理」。页头显示课程学生、未交和未批改统计，下方卡片显示作业类型、发布状态、截止时间和提交统计。小组作业卡片右侧有「成员快照」，可查看本次作业分组。卡片上也可调整顺序或点击「查看提交」。展开卡片后可查看作业摘要和完整要求，并按当前状态进行编辑、发布、关闭、重新发布或删除。点击「查看提交」进入教师提交管理页，提交明细和批改界面见 [006 教师批改](006-grading.md)。
+图为日常教学课程的「作业管理」。页头显示课程学生、未交和未批改统计，下方卡片显示组织方式、发布状态、截止时间和提交统计。小组作业卡片右侧有「作业名单」，可查看本次作业分组。卡片上也可调整顺序或点击「查看提交」。展开卡片后可查看作业摘要和完整要求，并按当前状态进行编辑、发布、关闭、重新发布或删除。点击「查看提交」进入教师提交管理页，提交明细和批改界面见 [006 教师批改](006-grading.md)。
 
 #### 1. 创建和编辑作业
 
+「作业预览图」中的「要求提交」默认关闭。勾选后，学生须另选 1 张至设定上限的 JPG 或 PNG，每张不超过 20 MB。「最多提交图片数量」对应 preview_max_count，可设 1 至 10。源文件的大小和后缀限制独立设置。
+
+##### 编辑作业要求
+
+从 Word 复制后，在正文按 Ctrl+V 粘贴图文。按 Ctrl+Shift+V 可只粘贴文字。建议先核对标题、列表、合并单元格和图片顺序。遇到「无法读取原图」时，在该位置点「替换图片」选择原文件，或移除占位后粘贴截图。
+
+点「图片」、粘贴截图或拖入 JPG、PNG、WebP 图片，单张上限默认为 10 MB。上传时可继续写正文。失败时在原位点「重试上传」、替换或移除。全部图片处理完毕后即可预览和保存。
+
+单击图片可拖动四角缩放，也可以选择比例、调整对齐方式或替换。双击查看大图。点「表格」选择行列数，在表格内可增删行列、合并或拆分单元格、切换表头和平均列宽。
+
+发布前点「学生端预览」核对正文。关闭编辑窗口时如果有未保存的修改，点「继续编辑」可以保留当前输入。点「放弃修改」会停止未完成的上传。
+
+![Word 图文粘贴与中文排版](../assets/screenshots/004-rich-paste.png)
+
+字体可选微软雅黑、宋体、黑体、楷体、仿宋。字号可选 12–32px 的八档。行距可选 1、1.5、1.75、2 倍。首行缩进为两字符。选中文字可设置颜色、高亮或清除格式。
+
+![选中图片后调整尺寸及对齐](../assets/screenshots/004-rich-image.png)
+
+![正文保留，失败图片可原位重试](../assets/screenshots/004-rich-retry.png)
+
+表格网格支持直接选择 8 行 8 列以内的尺寸，也可输入 1–50 行和 1–20 列。选中表格后才显示专用工具。
+
+![选择表格尺寸](../assets/screenshots/004-rich-table.png)
+
+![全屏编辑](../assets/screenshots/004-rich-fullscreen.png)
+
+![学生端正文预览](../assets/screenshots/004-rich-preview.png)
+
+![关闭时确认是否放弃修改](../assets/screenshots/004-rich-close.png)
+
+粘贴兼容范围、图片上传和格式校验见[公共架构](000-architecture.md)。
+
 ![作业编辑表单](../assets/screenshots/004-assignment-form.png)
 
-作业发布课程点击「新建作业」，日常教学课程点击「发布新作业」。已有作业可在展开的卡片中点击「编辑」。「作业标题」下方是必填的「作业摘要」，最多 160 字，供师生在作业卡片中查看。「作业要求」用于填写完整正文。表单还包括必答题、作业类型、分组策略、截止和文件要求。「参与评分」默认开启。关闭时隐藏满分输入框。该作业从 [007 成绩汇总](007-summary.md) 排除。单道题目点击「确定」后进入已确认列表，最终随作业一起保存。
+![提交规则与重交方式](../assets/screenshots/004-submission-rules.png)
 
-#### 2. 生成和维护作业成员快照
+尚未锁定、没有提交记录的草稿可切换个人与分组。分组改个人会在同一事务内清除本次作业的草稿名单，课程分组保持不变。已发布、已锁定或已有个人或小组提交的作业不能切换。
 
-![作业尚未发布时，成员快照弹窗显示「草稿快照」](../assets/screenshots/003-teacher-snapshot.png)
+![文件大小、格式与预览图](../assets/screenshots/004-formats-open.png)
 
-点击教师端小组作业卡片上的「成员快照」，会打开上图的「本次作业固定分组」弹窗。进入弹窗后，点击「生成全班快照」，才会把当前已锁定的课程分组复制到这项作业。
+新建作业统一使用 `document`，接口拒绝指定 `online`。历史答案、附件、评分与回执继续保留。源文件大小选项由服务端 `client-policy` 下发，依次为 10 MB、30 MB、80 MB、150 MB、250 MB、500 MB 和 1 GB，默认 250 MB。1 GB 存为 1024，按 1024 的幂换算字节。旧档位只能原值保留，改为新档位并保存后不能再选旧档位。文件格式留空时仅执行系统白名单。点击「常用格式」在输入框下方展开多选，后续表单项随之下移，点选与手动输入共用 `allowed_extensions`，去掉前导点、忽略大小写并去重，最多 20 种，服务端按系统白名单校验。
 
-**图中为什么显示「草稿快照」？** 教师已经为这项作业保存了 2 组、5 人的名单，但作业还没发布。课程分组的「已锁定」表示课程名单已确认，作业快照的「草稿」表示这份复制过来的名单仍可在发布前整份替换。
+作业发布课程点击「新建作业」，日常教学课程点击「发布新作业」。已有作业可在展开的卡片中点击「编辑」。「作业标题」下方是必填的「作业摘要」，最多 160 字，供师生在作业卡片中查看。「作业要求」用于填写完整正文。表单还包括必答题、分组策略、截止和文件要求。「参与评分」默认开启。关闭时隐藏满分输入框。该作业从 [007 成绩汇总](007-summary.md) 排除。单道题目点击「确定」后进入已确认列表，最终随作业一起保存。
 
-| 作业阶段 | 弹窗中能做什么 |
-| --- | --- |
-| 发布前 | 可查看草稿快照。组名和组员在弹窗里只读。要调整名单，先到[课程分组](003-Groups.md)修改并重新锁定，再回到弹窗点击「重新生成全班快照」。 |
-| 首次发布 | 系统核对草稿快照与当前已锁定的课程分组。名单一致才可发布，发布成功后标记变为「名单已锁定」。 |
-| 发布后 | 可查看固定名单。后续课程调组只影响以后生成的快照，这项作业仍使用发布时保存的分组。 |
+![作业设置全览](../assets/screenshots/004-settings.png)
 
-采用「指定成员提交」时，教师可在弹窗点「更换」，从本组仍有效在课的快照成员中选择提交人。选择后点击「保存」即可。系统记录操作人、时间和前后人选，组别和组员名单保持原样。
+![课程未开启分组时的个人作业设置](../assets/screenshots/004-individual-only.png)
 
-![更换指定提交人的作业成员快照](../assets/screenshots/004-snapshot-submitter.png)
+![文件要求与预览图设置](../assets/screenshots/004-file-rules.png)
 
-点击「更换」后，在本组有效成员中选择新的指定提交人。
+#### 2. 查看和调整作业名单
+
+![分组名单与提交权限](../assets/screenshots/004-group-rules.png)
+
+点「查看名单」核对组员、组长和提交人。选择「任一组员提交」时，表格隐藏提交人列。重名学生同时显示学号。
+
+在目标组点「编辑」，按姓名或学号添加成员。候选项标明学生所在组。点「完成」后才会从原组调入，组内「取消」会放弃当前组的修改。取消勾选「同组长」可另选提交人。
+
+![单组编辑与提交人设置](../assets/screenshots/004-roster-edit.png)
+
+删除小组或移除成员后，先分配待分组学生，补齐或删除空组。「恢复课程分组」可撤销本次作业的名单调整。点「确定」返回表单，再点「保存」保留草稿或点「发布」进入核对页。
 
 #### 3. 发布和关闭作业
 
-![首次发布小组作业的确认弹窗](../assets/screenshots/004-assignment-publish.png)
+首次发布分组作业时，核对作业标题、提交权限、截止时间、评分和各组名单。需要改动时点「修改名单」，再点「完成调整」返回核对。点「确认发布」后，组名、组长和成员固定，仍可从「作业名单」更换指定提交人。
+
+![发布前核对作业信息和名单](../assets/screenshots/004-assignment-publish.png)
+
+在作业卡片点「关闭」停止接收提交。点「重新发布」恢复提交，沿用原名单。
 
 ![已关闭作业的重新发布入口](../assets/screenshots/004-assignment-closed.png)
-
-首次发布小组作业时，弹窗提示将固定全班名单。发布后，可在作业卡片中点「关闭」。已关闭的作业卡片显示「重新发布」。
 
 #### 4. 延期入口
 
@@ -92,9 +142,9 @@
 
 #### 1. 查看作业和截止提示
 
-[![学生课程作业页全览](../assets/screenshots/004-student-overview.png)](../assets/screenshots/004-student-overview.png)
+![学生作业卡片和历史入口](../assets/screenshots/004-current-work.png)
 
-图为同一课程的学生视角。从「我的课程」进入课程后选择「作业」。页头显示最近作业及其截止提醒，下方列表显示已发布或已关闭的作业及各项提交状态。展开卡片可查看教师填写的作业摘要和截止提示，参与评分的作业还会显示满分。没有填写摘要的旧作业继续显示在列表中，展开时省略摘要区。点击「查看详情并提交」进入 [005 学生提交](005-submissions.md)。
+学生列表只返回作业摘要和本人相关的提交状态、权限及有效截止；完整正文和题目在提交详情加载。列表沿用提交页的重交权限规则。「最近待交」优先显示可补交的逾期作业，其次是可重交的退回作业，再按临近截止排序。已批准延期按新时间计算。未截止的已提交和已批改作业仍在当前列表。逾期未交或退回后仍可补交的作业继续显示。点「展开历史作业」查看已关闭的作业和已过期且无需本人处理的作业。
 
 ---
 
@@ -111,15 +161,15 @@ flowchart TD
   T["TchCourseview.vue"] -->|教师模式| P["CourseAssignmentsPanel.vue"]
   S["StuCourseview.vue"] -->|学生模式| P
   T -->|新建或编辑| F["CourseAssignmentForm.vue"]
-  T -->|作业发布课程的小组草稿| G["GroupSnapshot.vue"]
-  P -->|其他小组作业| G
+  F -->|发布前核对| R["AssignmentRoster.vue"]
+  P -->|发布后查看| G["GroupSnapshot.vue"]
   P -->|查看提交| V["教师提交管理入口"]
   S -->|查看详情并提交| U["学生提交入口"]
   S --> H["useServerClock.js / deadline.js"]
   H --> B["parseChinaTime.js"]
 ```
 
-作业面板发出 `edit`、`configure-groups` 和 `open-assignment` 事件，由对应课程页处理。作业发布课程的小组草稿可从快照弹窗进入 [003 课程分组](003-Groups.md)。其余小组作业由卡片直接加载快照。
+教师作业卡片通过 edit 打开编辑表单，学生作业卡片通过 open-assignment 打开提交页。
 
 学生课程页根据 `server_now` 校时并计算卡片截止提示。独立页面见 [005 学生提交](005-submissions.md) 和 [006 教师批改](006-grading.md)。
 
@@ -131,11 +181,11 @@ flowchart TD
 | --- | --- | --- | --- |
 | 004 独有 | [CourseAssignmentsPanel.vue](../../source/004-assignments/web/CourseAssignmentsPanel.vue) | `mode`、`assignmentAction()`、`moveAssignment()` | 师生共用的作业列表。教师可查看统计并管理作业。卡片按参与评分设置显示满分，学生还可查看摘要、截止和提交状态。 |
 | 004 独有 | [CourseAssignmentForm.vue](../../source/004-assignments/web/CourseAssignmentForm.vue) | 对外入口 `openForm(assignment)` | 教师课程页通过该入口打开表单。编辑时回填已有设置，新建时初始化表单。按「参与评分」开关显示满分输入框。 |
-| 004 独有 | | `confirmRequiredQuestion()`、`saveAssignment()` | 确认单道必答题时预校验题目。点击主表单的「保存」时提交摘要、正文、`counts_toward_grade` 和其他作业设置。 |
-| `_shared` | [TchCourseview.vue](../../source/_shared/web/pages/TchCourseview.vue) | `openAssignmentForm(assignment)`、`openAssignmentSnapshot(assignment)` | 加载教师作业面板，打开新建或编辑表单，或打开作业发布课程的小组草稿快照。 |
+| 004 独有 | | `confirmRequiredQuestion()`、`saveAssignment()` | 确认单道必答题时预校验题目。点击主表单的「保存」或「发布」时提交摘要、正文、`counts_toward_grade` 和其他作业设置。 |
+| `_shared` | [TchCourseview.vue](../../source/_shared/web/pages/TchCourseview.vue) | openAssignmentForm() | 打开表单或分组发布确认。 |
 | `_shared` | [StuCourseview.vue](../../source/_shared/web/pages/StuCourseview.vue) | `openSubmissionPage(assignmentId)` | 加载学生作业面板和截止提醒，响应 `open-assignment`，打开 005 的独立提交页。 |
-| `_shared` | [GroupSnapshot.vue](../../source/_shared/web/shared/business/groups/GroupSnapshot.vue) | 对外入口 `openSnapshot()`，内部 `loadSnapshotData()` | 打开弹窗，读取本次作业名单。小组草稿还会读取当前课程分组和锁定状态。 |
-| `_shared` | | `generateSnapshot()` | 将已锁定的课程分组保存为本次作业的全班快照。重新生成时整份替换草稿快照。 |
+| 004 独有 | [AssignmentRoster.vue](../../source/004-assignments/web/AssignmentRoster.vue) | open()、confirm() | 调整本次名单，确认或取消。 |
+| 公共 | [GroupSnapshot.vue](../../source/_shared/web/shared/business/groups/GroupSnapshot.vue) | openSnapshot() | 查看固定名单及更换提交人。 |
 | `_shared` | | `startSubmitterEdit(group)`、`updateSubmitter(group)` | 前者打开指定提交人的选择区，后者保存当前选定的人选。 |
 | `_app` | [page-routes.js](../../source/_app/web/src/page-routes.js) | `/student/assignments/:id`、`/teacher/assignments/:id` | 注册学生提交和教师提交管理入口，并校验角色。 |
 
@@ -147,7 +197,7 @@ flowchart TD
 | 004 独有 | [requiredQuestionId.js](../../source/004-assignments/web/requiredQuestionId.js) | `createRequiredQuestionId()` | 为新增必答题生成标识。 |
 | `_shared` | [RichTextEditor.vue](../../source/_shared/web/shared/ui/content/RichTextEditor.vue) | `v-model`、`uploadFiles()` | 编辑作业正文并插入图片。 |
 | `_shared` | [useServerClock.js](../../source/_shared/web/shared/base/time/useServerClock.js) | `useServerClock()` 返回 `syncServerTime(serverTime)`、`currentTime` | 根据服务端时间校时，每分钟更新当前时间，组件卸载时清理定时器。 |
-| `_shared` | [deadline.js](../../source/_shared/web/shared/base/time/deadline.js) | `pickReminderAssignment()` | 为课程页优先选即将截止的作业，可提醒的作业都已过期时，选择最近过期的一项。 |
+| `_shared` | [deadline.js](../../source/_shared/web/shared/base/time/deadline.js) | `pickReminderAssignment()` | 从本人可交且未完成的任务中按逾期补交、退回重交、临近截止排序；常规无截止作业留在列表。 |
 | `_shared` | | `getDeadlineState()`、`formatRemainingTime()` | 前者计算临近截止、已超时等状态，后者生成剩余时间文字。 |
 | `_shared` | [parseChinaTime.js](../../source/_shared/web/shared/base/time/parseChinaTime.js) | `parseChinaTime()` | 把有效的北京时间字符串转成时间戳，供校时和截止计算共用。空值或无效日期返回 `null`。 |
 | `_shared` | [apiRequest.js](../../source/_shared/web/shared/base/api/apiRequest.js) | `api`、`messageOf()` | 发送请求、附带登录凭证、提取错误信息并处理登录失效。 |
@@ -195,10 +245,10 @@ flowchart TD
 | 004 独有 | | `POST /api/extensions/:id/withdraw`、`POST /api/extensions/:id/decision` | 由 `assignmentDeadlines.js` 撤回申请或处理审批。 |
 | 004 独有 | [assignmentList.js](../../source/004-assignments/server/assignmentList.js) | `listCourseAssignments()` | 按师生权限读取课程作业列表，附教师卡片统计，或学生卡片状态、有效截止及服务端时间。 |
 | 004 独有 | [assignmentWrites.js](../../source/004-assignments/server/assignmentWrites.js) | `createAssignment()`、`updateAssignment()` | 校验作业设置、摘要和正文，写入 `counts_toward_grade`。重新开启评分时，已阅但无分数的提交回到待批改。 |
-| 004 独有 | | `publishAssignment()`、`closeAssignment()` | 切换发布或关闭状态。首次发布小组作业前核验草稿快照，通过后锁定作业名单。 |
+| 004 独有 | | `publishAssignment()`、`closeAssignment()` | 切换发布或关闭状态。首次发布分组作业前核验名单，通过后锁定作业名单。 |
 | 004 独有 | | `moveAssignment()`、`removeAssignment()` | 调用排序或删除工具调整作业顺序、删除作业。 |
 | 004 独有 | [groupSnapshots.js](../../source/004-assignments/server/groupSnapshots.js) | `listGroupSnapshots()`、`saveGroupSnapshot()` | 读取已保存的名单，或把锁定的课程分组整份保存为作业草稿快照。 |
-| 004 独有 | | `validatePublishSnapshot()` | 首次发布前比对草稿快照和当前锁定的课程名单。 |
+| 004 独有 | | `validatePublishSnapshot()` | 首次发布时核对全班人员覆盖、组长和提交人。独立调整的小组不要求与课程分组逐组一致。 |
 | 004 独有 | | `setGroupSubmitter()` | 校验所选学生仍为本组有效在课成员，更新当前指定提交人。 |
 | `_shared` | [assignmentDetail.js](../../source/_shared/server/shared/business/assignmentDetail.js) | `getAssignmentDetail()` | 授权读取单项作业详情，附课程状态和服务端时间。 |
 | `_shared` | [assignmentDeadlines.js](../../source/_shared/server/shared/business/assignmentDeadlines.js) | `getEffectiveDeadline()` | 根据作业原截止和适用于当前个人或小组的获准延期，计算有效截止。 |
@@ -234,21 +284,16 @@ flowchart TD
 
 1. 点击「新建作业」或「发布新作业」，也可展开已有作业并点击「编辑」。教师课程页调用 `CourseAssignmentForm.vue` 的 `openForm(assignment)`。新建时用 `createAssignmentForm()` 初始化，编辑时载入已有设置。摘要必填，最多 160 字。
 2. 用富文本编辑器填写正文。添加必答题时填写题目和答题规范，点击「确定」。`confirmRequiredQuestion()` 调用 `POST /api/courses/:id/required-questions/validate` 预校验题目。
-3. 设置文件或在线作业，以及个人或小组提交。小组可由指定成员或任一成员提交。开启「参与评分」时，满分须为正数。关闭「参与评分」时隐藏满分输入。主动重交次数填 `-1` 表示不限，填 `0` 表示禁止主动重交。重交历史可选覆盖或保留版本。
-4. 截止时间按北京时间填写。文件作业可限制后缀和文件大小。若要求预览图，至少提交 1 张，上限可设为 1–10 张。文件大小默认值取自服务端策略，可选 10、20、50、100、200、500 或 1024 MiB。在线作答不启用后缀和预览图要求。
+3. 选择个人或分组提交，指定组员或允许任一组员代表全组。截止时间按北京时间填写，取消「不设截止时间」后选择日期，默认时刻为 23:59。自行重交默认 1 次，下拉选项包括不允许重交、1 至 10 次和不限，分别存储为 0、正整数和 -1。旧作业超过 10 次的设置可保留。禁止自行重交时隐藏方式，教师退回后的补交仍按已有方式处理。
+4. 选择源文件大小上限和格式，设置是否需要预览图。在「提交规则」的截止时间旁决定是否参与评分，开启后满分须为正数。个人或小组有分数（含零分）、或存在未交记零记录时，教师列表返回 `score_locked=1`，表单锁定满分，服务端在写入事务中再次核对，拒绝变更满分并返回 409。
 5. 点击「保存」，`saveAssignment()` 通过 `POST /api/courses/:id/assignments` 新建草稿，或通过 `PUT /api/assignments/:id` 更新作业。服务端校验权限、摘要、正文、题目和作业设置。已发布、已锁定或已有个人提交时，服务端会拦截个人与小组模式的切换。保存成功后刷新列表。编辑时清空截止会取消待审批延期。
 
-#### 2. 生成和维护作业成员快照
+#### 2. 本次作业分组名单
 
-> **实现原理**
->
-> 小组作业从已锁定的课程分组复制全班名单。首次发布前可整份替换草稿快照，首次发布后固定本项作业的成员名单。
-
-**实现方法**
-
-1. 在小组作业卡片上点击「成员快照」。课程分组已锁定时，点击「生成全班快照」或「重新生成全班快照」。需要调整组员时，先修改并重新锁定 [课程分组](003-Groups.md)，再回到草稿作业生成快照。
-2. `GroupSnapshot.vue` 的 `generateSnapshot()` 调用 `POST /api/assignments/:id/groups/snapshot`。`saveGroupSnapshot()` 在事务内保存全班小组及成员，重新生成时整份替换草稿快照。
-3. 生成时默认将组长设为指定提交人。采用指定成员提交时，点击「更换」，选中本组仍有效在课的成员并保存。`updateSubmitter(group)` 调用 `PUT /api/assignment-groups/:id/submitter`，由 `setGroupSubmitter()` 校验资格并更新当前人选。
+1. `GET /api/courses/:id/assignment-roster` 返回已锁定的课程分组和版本。重新打开草稿时优先使用上次保存的作业名单。
+2. `roster_version` 用于核对课程分组是否改变。编辑草稿时另传 `draft_group_ids`。草稿名单每次保存时整份替换，原分组 ID 随之失效。同一草稿在另一窗口保存后，旧窗口再保存、发布或改回个人作业会收到 409。旧客户端没有传入这些 ID 时无法执行这一项检查。
+3. `writeRoster()` 按课程名单核对组名、成员、组长与提交人。每位有效学生必须且只能出现一次。姓名与学号取自数据库。
+4. 首次发布后，教师可通过 `PUT /api/assignment-groups/:id/submitter` 更换提交人。新提交人须为本组仍在课的有效成员。旧接口 `POST /api/assignments/:id/groups/snapshot` 仅用于兼容旧客户端，当前页面不需要手动生成名单。
 
 #### 3. 发布和关闭作业
 
@@ -258,8 +303,8 @@ flowchart TD
 
 **实现方法**
 
-1. 在卡片上点击「发布」。`assignmentAction()` 调用 `POST /api/assignments/:id/publish`。首次发布小组作业时，服务端核对草稿快照与当前锁定的课程分组，并检查指定提交人是否符合要求。校验通过后锁定本项作业的名单。
-2. 如果提示缺少快照，先生成全班快照。如果课程分组尚未锁定，或与草稿快照不一致，完成课程分组并重新生成快照后再发布。
+1. 新建时直接发布使用 POST /api/courses/:id/assignments，携带 status=published。已有草稿通过 PUT /api/assignments/:id 携带 publish=true。教师点击分组草稿卡片的「发布」时也会打开名单确认。
+2. 作业、名单和首次发布状态在同一事务中写入。课程已解锁、名单版本变化、成员重复或遗漏、提交人不在组内等情况均拒绝写入。关闭后重新发布沿用固定名单。
 3. 点击「关闭」调用 `POST /api/assignments/:id/close`，然后刷新卡片状态和统计。草稿须先发布才能关闭。关闭时保留待审批延期。
 4. 点击已关闭作业的「重新发布」，再次调用发布接口。小组作业沿用首次发布时锁定的名单。
 
@@ -294,12 +339,12 @@ flowchart TD
 | --- | --- | --- |
 | Web | [web-assignment-form.test.js](../../source/004-assignments/test/web-assignment-form.test.js) | 新建时传递后缀设置、重开表单清空、保存防重、必答题编辑和编号。 |
 | Web | [web-assignment-panel.test.js](../../source/004-assignments/test/web-assignment-panel.test.js) | 教师卡片待批改份数、学生卡片摘要与有效截止、提交入口传递的作业 ID。 |
-| Web | [web-assignment-deadline.test.js](../../source/004-assignments/test/web-assignment-deadline.test.js) | 倒计时、截止秒边界、有效截止、过滤和回退规则。 |
+| Web | [web-assignment-deadline.test.js](../../source/004-assignments/test/web-assignment-deadline.test.js) | 倒计时、截止秒边界、有效截止、待交筛选与高亮规则。 |
 | Web | [web-file-extensions.test.js](../../source/004-assignments/test/web-file-extensions.test.js) | 允许后缀的去重、数量限制和非法配置。 |
 | Server | [server-file-size.test.js](../../source/004-assignments/test/server-file-size.test.js) | 文件大小上限的七档配置、默认值和非法设置。 |
 | Server | [server-required-questions.test.js](../../source/004-assignments/test/server-required-questions.test.js) | 必答题字数设置的范围和默认值。 |
 | Server | [server-assignment-writes.test.js](../../source/004-assignments/test/server-assignment-writes.test.js) | 草稿、发布、关闭与重新发布在学生列表中的状态，个人与小组模式限制，清空截止与延期取消的事务回滚。 |
-| Server | [server-assignment-snapshots.test.js](../../source/004-assignments/test/server-assignment-snapshots.test.js) | 无效快照阻止发布、快照替换回滚、提交人校验和已发布名单冻结。 |
+| Server | [server-assignment-snapshots.test.js](../../source/004-assignments/test/server-assignment-snapshots.test.js) | 草稿多窗口冲突、独立调组、校验失败回滚和发布锁定。 |
 | Server | [server-assignment-extensions.test.js](../../source/004-assignments/test/server-assignment-extensions.test.js) | 申请、撤回和审批的权限及截止条件，关闭作业后的审批限制。 |
 
 在 `source/` 下运行 `node --test "004-assignments/test/*.test.js"`。

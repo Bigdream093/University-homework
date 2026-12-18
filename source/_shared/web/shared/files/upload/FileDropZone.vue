@@ -6,12 +6,21 @@ import { formatFileSize } from '../utils/files.js'
 const props = defineProps({
   modelValue: { type: [File, null], default: null },
   disabled: Boolean,
-  placeholder: { type: String, default: '点击选择或拖拽文件到这里' },
+  material: Boolean,
+  original: Object,
+  maxBytes: Number,
+  placeholder: { type: String, default: '选择文件' },
   accept: { type: String, default: null },
   id: { type: String, default: () => `dropzone-${Math.random().toString(36).slice(2, 10)}` },
 })
 const emit = defineEmits(['update:modelValue'])
 
+const problem = ref('')
+function removeFile() {
+  if (props.disabled) return
+  problem.value = ''
+  emit('update:modelValue', null)
+}
 const dragging = ref(false)
 let dragDepth = 0
 const input = ref(null)
@@ -23,11 +32,35 @@ function emitFile(selected) {
     if (selected.length > 1) ElMessage.warning('一次只能选择一个文件，已选用第一个')
     selected = selected[0]
   }
-  emit('update:modelValue', selected || null)
+  if (!selected) return
+  problem.value = ''
+  if (
+    props.accept &&
+    !props.accept
+      .split(',')
+      .some(
+        (ext) =>
+          selected.name.toLowerCase().endsWith(ext.trim().toLowerCase()) &&
+          selected.name.length > ext.trim().length,
+      )
+  )
+    problem.value = '请选择以下格式的文件：' + props.accept
+  else if (props.maxBytes && selected.size > props.maxBytes)
+    problem.value =
+      (props.material ? '课程资料' : '当前文件 ' + formatFileSize(selected.size) + '，作业源文件') +
+      '单文件不能超过 ' +
+      formatFileSize(props.maxBytes).replace('.0 ', ' ')
+  if (problem.value) {
+    if (props.modelValue) problem.value += '。已保留之前选择的文件。'
+    else if (props.original) problem.value += '。原附件保持不变。'
+    return
+  }
+  emit('update:modelValue', selected)
 }
 
 function onChange(event) {
   emitFile(event.target.files)
+  event.target.value = ''
 }
 
 function onDragEnter() {
@@ -81,10 +114,52 @@ watch(
     :disabled="disabled"
     @change="onChange"
   />
+  <div
+    v-if="modelValue || original"
+    class="file-choice"
+    :class="{ current: !modelValue, disabled, dragging }"
+    @dragenter.prevent="onDragEnter"
+    @dragover.prevent
+    @dragleave.prevent="onDragLeave"
+    @drop.prevent="onDrop"
+  >
+    <div class="choice-content" role="status">
+      <strong class="choice-status">{{
+        !modelValue
+          ? '当前资料文件'
+          : original
+            ? '✓ 已选择替换文件'
+            : material
+              ? '✓ 已选择资料文件'
+              : '✓ 已选择作业源文件'
+      }}</strong>
+      <div class="choice-filename">{{ modelValue?.name ?? original.file_name }}</div>
+      <span class="choice-detail"
+        >{{ formatFileSize(modelValue?.size ?? original.file_size)
+        }}<template v-if="original">
+          ·
+          {{
+            modelValue
+              ? '保存后将替换「' + original.file_name + '」'
+              : '只改标题或说明时，无需重新选文件。'
+          }}</template
+        ></span
+      >
+    </div>
+    <div class="choice-actions">
+      <el-button size="small" :disabled="disabled" @click="input?.click()">{{
+        original && !modelValue ? '替换文件' : '更换文件'
+      }}</el-button>
+      <el-button v-if="modelValue" size="small" :disabled="disabled" @click="removeFile">{{
+        original ? '取消替换' : '移除文件'
+      }}</el-button>
+    </div>
+  </div>
   <label
+    v-else
     :for="id"
     class="upload-dropzone file-dropzone"
-    :class="{ dragging, disabled }"
+    :class="{ dragging, disabled, invalid: problem }"
     role="button"
     tabindex="0"
     :aria-disabled="disabled"
@@ -101,12 +176,11 @@ watch(
     </span>
     <span class="upload-dropzone__main">
       <strong class="upload-dropzone__title">{{
-        modelValue ? modelValue.name : dragging ? '松开即可选用该文件' : placeholder
+        dragging ? '松开即可选用该文件' : placeholder
       }}</strong>
-      <span v-if="modelValue" class="upload-dropzone__selected">
-        已选择 · {{ formatFileSize(modelValue.size) }} · 点击此处可更换
-      </span>
+      <span class="upload-dropzone__selected">点击选择或拖拽文件到这里</span>
     </span>
     <span v-if="$slots.default" class="upload-dropzone__details"><slot /></span>
   </label>
+  <p v-if="problem" role="alert" class="choice-error">{{ problem }}</p>
 </template>

@@ -1,6 +1,6 @@
 [package]
 name = "course-assistant"
-version = "2.0.0"
+version = "2.1.1"
 description = "课程助手 Windows 客户端"
 authors = ["课程助手"]
 edition = "2021"
@@ -21,3 +21,6 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
 url = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }

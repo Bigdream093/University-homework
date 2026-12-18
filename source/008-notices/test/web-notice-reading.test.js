@@ -46,7 +46,10 @@ async function mountNotices(handler, mode = 'student') {
   })
   return {
     ...view,
-    toggle: () => click(nodes(view.root, 'div').find((node) => node.props.class === 'card-head')),
+    toggle: () =>
+      click(
+        nodes(view.root, 'button').find((node) => node.props.class === 'card-head notice-toggle'),
+      ),
     refresh: async () => {
       await refresh()
       await settle()
@@ -82,7 +85,7 @@ test('学生收起通知后，迟到的详情不登记阅读，重新展开后�
   assert.doesNotMatch(textOf(view.root), /未读/)
 })
 
-test('旧版详情返回前列表已更新，重新展开时只登记新版', async () => {
+test('[core-03] 通知展开期间发现新版本时自动显示，只登记新版', async () => {
   const oldDetail = Promise.withResolvers()
   let current = notice()
   let detailCalls = 0
@@ -97,19 +100,12 @@ test('旧版详情返回前列表已更新，重新展开时只登记新版', as
   await settle()
   current = notice({ content_revision: 2, is_read: true, is_updated: true })
   await view.refresh()
-  assert.match(textOf(view.root), /已更新/)
-  assert.equal(nodes(view.root, 'RichTextContent').length, 0)
-  assert.equal(view.requests.filter(({ url }) => url === readUrl).length, 0)
-
-  await view.toggle()
-  const reopening = view.toggle()
   try {
-    await settle()
     assert.equal(detailCalls, 2)
     assert.equal(nodes(view.root, 'RichTextContent')[0]?.props.content, '通知正文 2')
   } finally {
     oldDetail.resolve(detail(1))
-    await Promise.all([opening, reopening])
+    await opening
   }
   assert.deepEqual(
     view.requests.filter(({ url }) => url === readUrl).map(({ body }) => body),
@@ -121,10 +117,11 @@ test('旧版详情返回前列表已更新，重新展开时只登记新版', as
 
 test('旧版阅读响应不会清掉更新标记，列表撤回后不再请求正文', async () => {
   const read = Promise.withResolvers()
+  const updatedDetail = Promise.withResolvers()
   let current = notice()
   const view = await mountNotices(({ url }) => {
     if (url === listUrl) return [current]
-    if (url === detailUrl) return detail(1)
+    if (url === detailUrl) return current.content_revision === 1 ? detail(1) : updatedDetail.promise
     if (url === readUrl) return read.promise
     assert.fail('意外的请求 ' + url)
   })
@@ -141,9 +138,59 @@ test('旧版阅读响应不会清掉更新标记，列表撤回后不再请求�
   current = notice({ status: 'withdrawn', title: '已撤回的通知' })
   await view.refresh()
   assert.equal(nodes(view.root, 'RichTextContent').length, 0)
-  assert.equal(view.requests.filter(({ url }) => url === detailUrl).length, 1)
+  updatedDetail.resolve(detail(2))
+  await settle()
+  assert.equal(view.requests.filter(({ url }) => url === detailUrl).length, 2)
+  assert.equal(view.requests.filter(({ url }) => url === readUrl).length, 1)
   assert.doesNotMatch(textOf(view.root), /已撤回/)
   assert.match(textOf(view.root), /老师还没有发布通知/)
+})
+
+test('学生重新展开同版通知不重拉正文，修订后重新请求', async () => {
+  let revision = 1
+  const view = await mountNotices(({ url }) => {
+    if (url === listUrl) return [notice({ content_revision: revision, is_read: true })]
+    if (url === detailUrl) return detail(revision)
+    assert.fail('意外的请求 ' + url)
+  })
+
+  await view.toggle()
+  await view.toggle()
+  await view.toggle()
+  assert.equal(view.requests.filter(({ url }) => url === detailUrl).length, 1)
+  assert.equal(nodes(view.root, 'RichTextContent')[0]?.props.content, '通知正文 1')
+
+  await view.toggle()
+  revision = 2
+  await view.refresh()
+  await view.toggle()
+  assert.equal(view.requests.filter(({ url }) => url === detailUrl).length, 2)
+  assert.equal(nodes(view.root, 'RichTextContent')[0]?.props.content, '通知正文 2')
+})
+
+test('通知标题是可键盘操作的按钮，正文失败可在原处重试', async () => {
+  let attempts = 0
+  const view = await mountNotices(({ url }) => {
+    if (url === listUrl) return [notice()]
+    if (url === detailUrl) {
+      if (++attempts === 1) throw new Error('网络断开')
+      return detail(1)
+    }
+    if (url === readUrl) return { message: '已记录查看' }
+    assert.fail('意外的请求 ' + url)
+  })
+  const heading = nodes(view.root, 'button').find(
+    (node) => node.props.class === 'card-head notice-toggle',
+  )
+  assert.equal(heading.props['aria-expanded'], false)
+  await view.toggle()
+  assert.equal(heading.props['aria-expanded'], true)
+  assert.match(textOf(view.root), /正文加载失败/)
+  assert.equal(view.requests.filter(({ url }) => url === readUrl).length, 0)
+  await click(button(view, '重试'))
+  assert.equal(attempts, 2)
+  assert.equal(nodes(view.root, 'RichTextContent')[0]?.props.content, '通知正文 1')
+  assert.doesNotMatch(textOf(view.root), /正文加载失败/)
 })
 
 test('学生展开刚撤回的通知时移除整条卡片和正文', async () => {

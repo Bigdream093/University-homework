@@ -11,8 +11,8 @@ import authRoutes from '../../../001-identity/server/authRoutes.js'
 import courseRoutes from '../../../002-courses/server/courseApi.js'
 import assignmentApi from '../../../004-assignments/server/assignmentApi.js'
 import submissionApi, { submissionUploadRoutes } from '../../../005-submissions/server/submissionApi.js'
-import gradingApi from '../../../006-grading/server/gradingApi.js'
-import summaryRoutes, { sendCourseSummary } from '../../../007-summary/server/summaryRoutes.js'
+import gradingApi, { sendExcellentList } from '../../../006-grading/server/gradingApi.js'
+import summaryRoutes, { gradeImportRoutes, sendCourseSummary } from '../../../007-summary/server/summaryRoutes.js'
 import packageApi from '../../../_shared/server/shared/files/download/packageApi.js'
 import noticeRoutes from '../../../008-notices/server/routes.js'
 import materialRoutes, { materialUploadRoutes } from '../../../009-materials/server/routes.js'
@@ -49,7 +49,7 @@ app.use('/api', (req, res, next) => {
   if (req.body === undefined && !hasBody) req.body = {}
   next()
 })
-app.use('/api', studentImportRoutes, editorImageUploadRoutes, materialUploadRoutes, submissionUploadRoutes, uploadChunkRoutes)
+app.use('/api', studentImportRoutes, gradeImportRoutes, editorImageUploadRoutes, materialUploadRoutes, submissionUploadRoutes, uploadChunkRoutes)
 app.use('/api', (req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.body === undefined)
     return res.status(415).json({ message: '此接口需要 application/json 请求体' })
@@ -86,7 +86,7 @@ app.use(
   courseCopyRoutes,
   previewApi,
   editorImageRoutes,
-  createDownloadApi({ sendCourseSummary }),
+  createDownloadApi({ sendCourseSummary, sendExcellentList }),
   uploadSessionApi,
 )
 app.use('/api', (_req, res) => res.status(404).json({ message: '接口不存在' }))

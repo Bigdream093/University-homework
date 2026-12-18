@@ -3,7 +3,7 @@ import { isRegularStudentSql } from '../../_shared/server/shared/business/member
 import { descriptionView } from '../../_shared/server/shared/business/responseViews.js'
 
 export function buildCourseResponse(course) {
-  const result = { ...course }
+  const result = { ...course, group_enabled: Boolean(course.group_enabled) }
   delete result.invite_code
   if (course.course_type === 'temporary') {
     const activity = db.prepare(`

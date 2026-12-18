@@ -24,6 +24,7 @@ test('提交页：按钮虽按本地时钟显示迟交，但最终以服务器�
     },
   })
   await input(nodes(view.root, 'el-input')[0], '截止前提交')
+  await input(nodes(view.root, 'FileDropZone')[0], new File(['ok'], 'work.txt'))
   assert.equal(button(view, '仍要迟交').props.disabled, false)
   await click(button(view, '仍要迟交'))
   assert.equal(confirmations, 0)

@@ -5,6 +5,7 @@ fn main() {
             "test_server",
             "save_server",
             "get_saved_credentials",
+            "login_with_saved_password",
             "save_credentials",
             "clear_credentials",
             "start_download",

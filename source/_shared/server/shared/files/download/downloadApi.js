@@ -7,7 +7,7 @@ import { httpError } from '../../base/httpError.js'
 import { courseAccess, fail, idValue } from '../../business/access.js'
 import { materialAccess } from '../../business/materials/service.js'
 import { serveMaterialFile } from '../../business/materials/files.js'
-import { sendAssignmentZip, sendSubmissionZip } from './packageService.js'
+import { selectionIds, sendAssignmentZip, sendSubmissionZip } from './packageService.js'
 import { serveSubmissionFile } from '../../business/submissions/submissionFiles.js'
 import { submissionAccess } from '../../business/submissions/submissionQueries.js'
 import { ticketUser } from '../../base/ticketUser.js'
@@ -18,6 +18,7 @@ const kinds = new Set([
   'submission-package',
   'assignment-package',
   'course-summary',
+  'excellent-list',
 ])
 
 function descriptor(body = {}) {
@@ -25,6 +26,10 @@ function descriptor(body = {}) {
   if (!kinds.has(kind)) fail(400, '下载类型无效')
   return {
     kind,
+    ...(kind === 'assignment-package' && body.ids !== undefined
+      ? { ids: selectionIds(body.ids) }
+      : {}),
+    ...(kind === 'course-summary' && body.detail === true ? { detail: true } : {}),
     id: idValue(body.id),
     group: Boolean(body.group),
     historyId:
@@ -57,10 +62,11 @@ function checkDownloadAccess(item, user) {
   }
   const assignment = db
     .prepare(
-      'SELECT 1 FROM assignments a JOIN courses c ON c.id=a.course_id WHERE a.id=? AND c.teacher_id=?',
+      'SELECT a.* FROM assignments a JOIN courses c ON c.id=a.course_id WHERE a.id=? AND c.teacher_id=?',
     )
     .get(item.id, user.id)
   if (!assignment) fail(404, '作业不存在')
+  return assignment
 }
 
 function issueTicket(req, res) {
@@ -79,14 +85,14 @@ function issueTicket(req, res) {
   res.json({ url: `/api/download-files/${ticket}` })
 }
 
-export function createDownloadApi({ sendCourseSummary }) {
+export function createDownloadApi({ sendCourseSummary, sendExcellentList }) {
   const router = Router()
   router.post('/downloads/ticket', auth, issueTicket)
-  router.get('/download-files/:ticket', createDownloadHandler(sendCourseSummary))
+  router.get('/download-files/:ticket', createDownloadHandler(sendCourseSummary, sendExcellentList))
   return router
 }
 
-function createDownloadHandler(sendCourseSummary) {
+function createDownloadHandler(sendCourseSummary, sendExcellentList) {
   return async function downloadFile(req, res, next) {
     try {
       const payload = jwt.verify(req.params.ticket, config.jwtSecret)
@@ -94,7 +100,8 @@ function createDownloadHandler(sendCourseSummary) {
       const user = ticketUser(payload.userId, payload.authVersion, '下载凭证已失效，请重新下载')
       const item = descriptor(payload.item)
       const resource = checkDownloadAccess(item, user)
-      if (item.kind === 'course-summary') return await sendCourseSummary(res, resource)
+      if (item.kind === 'excellent-list') return await sendExcellentList(res, resource)
+      if (item.kind === 'course-summary') return await sendCourseSummary(res, resource, item.detail)
       if (item.kind === 'material') return serveMaterialFile(item.id, user, res, req, next)
       if (item.kind === 'submission-file')
         return serveSubmissionFile({
@@ -107,7 +114,7 @@ function createDownloadHandler(sendCourseSummary) {
         })
       if (item.kind === 'submission-package')
         return await sendSubmissionZip(item.id, user, item.group, res)
-      return await sendAssignmentZip(item.id, user.id, res)
+      return await sendAssignmentZip(item.id, user.id, res, item.ids)
     } catch (error) {
       if (error.status) next(error)
       else if (['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(error.name))

@@ -37,14 +37,14 @@ test('作业表单：新建时传递后缀设置，重新打开时清空表单',
     '  作业的独立摘要  ',
   )
   await input(
-    fields.find((field) => field.props.placeholder === '如：dwg, zip, psd'),
+    fields.find((field) => field.props['aria-label'] === '允许的文件后缀名'),
     '.ZIP；dwg',
   )
   await click(button(view, '保存'))
   const created = view.requests.find((r) => r.method === 'post')
   assert.equal(created.body.title, '新作业')
   assert.equal(created.body.assignment_summary, '作业的独立摘要')
-  assert.equal(created.body.allowed_extensions, '.ZIP；dwg')
+  assert.equal(created.body.allowed_extensions, 'zip,dwg')
   assert.equal(created.body.description_format, 'html')
   await click(button(view, '发布新作业'))
   assert.equal(nodes(view.root, 'el-input')[0].props.modelValue, '')

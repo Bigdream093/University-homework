@@ -6,6 +6,7 @@ const path = require('node:path')
 const { createRequire } = require('node:module')
 const { buildInfo } = require('../build-info.cjs')
 const { createManifest, verifyManifest } = require('../release-manifest.cjs')
+const { checkNasPackage, newZip } = require('../verify-nas-package.cjs')
 
 test('离线部署模板使用实际镜像标签，两种 Nginx 配置使用同一更新目录', () => {
   const { parse } = createRequire(path.resolve(__dirname, '../../../source/package.json'))('yaml')
@@ -81,4 +82,31 @@ test('发布校验拒绝私有配置、空产物、额外文件和被改动的�
   createManifest(release, ['server'], root)
   fs.writeFileSync(path.join(release, 'unrecorded.txt'), 'extra')
   assert.throws(() => verifyManifest(release), /未记录文件/)
+})
+
+test('NAS 源码和离线模板携带同一份教师密码重置脚本', () => {
+  const nas = path.resolve(__dirname, '../nas')
+  const script = fs.readFileSync(path.join(nas, 'offline/重置教师密码.sh'), 'utf8')
+  assert.equal(script, fs.readFileSync(path.join(nas, 'from-source/重置教师密码.sh'), 'utf8'))
+  assert.ok(script.startsWith('#!/bin/sh\n'))
+  assert.match(
+    script,
+    /Y\|y\) exec docker compose exec -T university-homework node scripts\/reset-teacher.mjs/,
+  )
+})
+
+test('实际 NAS ZIP 校验：与 Compose 同目录、脚本正确且不能漏装', async () => {
+  const root = path.resolve(__dirname, '../nas/from-source')
+  const script = fs.readFileSync(path.join(root, '重置教师密码.sh'))
+  const compose = fs.readFileSync(path.join(root, 'docker-compose.yml'))
+  const check = (...files) => {
+    const zip = newZip()
+    zip.file('bundle/docker-compose.yml', compose)
+    for (const [name, data] of files) zip.file(name, data)
+    return zip.generateAsync({ type: 'nodebuffer' }).then(checkNasPackage)
+  }
+  await assert.rejects(check(), /缺少/)
+  await assert.rejects(check(['other/重置教师密码.sh', script]), /缺少/)
+  await assert.rejects(check(['bundle/重置教师密码.sh', '旧脚本']), /不一致/)
+  assert.deepEqual(await check(['bundle/重置教师密码.sh', script]), ['bundle/docker-compose.yml'])
 })

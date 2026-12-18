@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { messageOf } from '../../../_shared/web/shared/base/api/apiRequest.js'
+import api, { messageOf } from '../../../_shared/web/shared/base/api/apiRequest.js'
 import PreviewGallery from '../../../_shared/web/shared/files/preview/PreviewGallery.vue'
 import ImagePreviewDialog from '../../../_shared/web/shared/files/preview/ImagePreviewDialog.vue'
 import { gradeSubmission, returnSubmission } from '../gradingApi.js'
@@ -22,10 +22,38 @@ const props = defineProps({
   rows: { type: Array, default: () => [] },
   assignment: { type: Object, default: () => ({}) },
   initialIntent: { type: String, default: 'view' },
+  progress: Object,
+  offset: { type: Number, default: 0 },
+  total: Number,
   readonly: Boolean,
 })
-const emit = defineEmits(['update:modelValue', 'saved', 'download-file'])
+const emit = defineEmits(['update:modelValue', 'saved', 'download-file', 'navigate', 'marked'])
 
+const position = computed(() => props.rows.findIndex((r) => r.api_base === props.row?.api_base))
+const current = computed(() => position.value + 1 + props.offset)
+const marking = ref(false)
+async function toggleExcellent() {
+  const row = props.row
+  if (marking.value || !row || archived.value) return
+  marking.value = true
+  try {
+    const { data } = await api.put('/assignments/' + props.assignment.id + '/excellent', {
+      id: row.id,
+      kind: row.kind || (row.api_base.startsWith('/group-') ? 'group' : 'individual'),
+      expected_submit_count: row.submit_count,
+      excellent: !row.excellent,
+    })
+    emit('marked', row, data.excellent)
+  } catch (error) {
+    ElMessage.error(messageOf(error))
+  } finally {
+    marking.value = false
+  }
+}
+function navigate(direction) {
+  if (saving.value || marking.value || position.value < 0) return
+  emit('navigate', props.rows[position.value + direction], direction)
+}
 const form = reactive({ score: null, comment: '', returned_reason: '' })
 const saving = ref(false)
 const previewOpen = ref(false)
@@ -65,7 +93,7 @@ const statusText = computed(
 )
 
 const draftKey = () =>
-  `draft:grading:${readSession()?.user?.id || 'guest'}:${props.assignment?.id || ''}:${props.row?.api_base || 'none'}:workspace`
+  `draft:grading:${readSession()?.user?.id || 'guest'}:${props.assignment?.id || ''}:${props.row?.api_base || 'none'}:${props.row?.submit_count || 1}:${props.row?.grade_version || 0}:workspace`
 function readDraft() {
   return readDraftJson(draftKey())
 }
@@ -108,7 +136,10 @@ function initReview(row, openingIntent) {
 watch(
   [visible, () => props.row, () => props.initialIntent],
   ([isVisible, row, openingIntent]) => {
-    if (isVisible) initReview(row, openingIntent)
+    if (isVisible) {
+      previewOpen.value = false
+      initReview(row, openingIntent)
+    }
   },
   { immediate: true },
 )
@@ -188,6 +219,7 @@ async function saveReview(kind) {
     ElMessage.success(kind === 'grade' ? '批改已保存' : '作业已退回')
     return {
       ...props.row,
+      grade_version: (props.row.grade_version ?? 0) + 1,
       status: kind === 'grade' ? 'graded' : 'returned',
       score: kind === 'grade' && !countsTowardGrade.value ? props.row.score : score,
       comment: kind === 'grade' ? form.comment : '',
@@ -207,7 +239,10 @@ async function saveAndNext() {
   if (!savedRow) return
   const list = props.rows.filter((row) => row.id && row.status === 'submitted')
   const position = list.findIndex((row) => row.api_base === props.row.api_base)
-  const next = list.slice(position + 1).find((row) => !row.is_test_student) || null
+  const next =
+    list.slice(position + 1).find((row) => !row.is_test_student) ||
+    (!props.total && list.slice(0, position).find((row) => !row.is_test_student)) ||
+    null
   emit('saved', savedRow, true, next)
 }
 async function saveAndClose(kind) {
@@ -255,6 +290,7 @@ async function saveAndClose(kind) {
         />
         <ImagePreviewDialog
           v-model="previewOpen"
+          compare
           :previews="previews"
           :initial-index="previewIndex"
           :title="`作业图片 · ${row?.name || ''}`"
@@ -292,6 +328,17 @@ async function saveAndClose(kind) {
       </div>
 
       <aside class="grade-panel">
+        <div v-if="row?.id && row.status !== 'returned'">
+          <el-button
+            v-if="!archived"
+            :disabled="saving"
+            :loading="marking"
+            :type="row.excellent ? 'warning' : 'default'"
+            @click="toggleExcellent"
+            >{{ row.excellent ? '★ 已标优秀' : '☆ 标记优秀' }}</el-button
+          >
+          <span v-else-if="row.excellent">★ 优秀作业</span>
+        </div>
         <div v-if="canEdit && (row?.status === 'submitted' || editingExisting)" class="intent-tabs">
           <el-button :type="intent === 'grade' ? 'primary' : 'default'" @click="intent = 'grade'">
             {{ countsTowardGrade ? '评分' : '批阅' }}
@@ -384,7 +431,21 @@ async function saveAndClose(kind) {
       </aside>
     </div>
     <template #footer>
-      <el-button @click="visible = false">关闭</el-button>
+      <span v-if="progress" class="hint"
+        >已批改 {{ progress.graded }} / {{ progress.submitted }} 份
+      </span>
+      <template v-if="position >= 0 && (total || rows.length) > 1">
+        <el-button :disabled="saving || marking || current <= 1" @click="navigate(-1)"
+          >上一份</el-button
+        >
+        <span style="margin: 0 12px">第 {{ current }} / {{ total || rows.length }} 份</span>
+        <el-button
+          :disabled="saving || marking || current >= (total || rows.length)"
+          @click="navigate(1)"
+          >下一份</el-button
+        >
+      </template>
+      <el-button :disabled="saving || marking" @click="visible = false">关闭</el-button>
     </template>
   </el-dialog>
 </template>

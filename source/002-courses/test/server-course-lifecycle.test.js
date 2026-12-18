@@ -72,13 +72,11 @@ test('删除进行中的课程清理本课记录和文件，保留其他课程�
   async function createCourseRecords() {
     const f = await fixture()
     const work = await assignment(f)
-    const submission = await call(
-      f.student,
-      'post',
-      '/assignments/' + work.id + '/submit',
-      { content: '答案' },
-      201,
-    )
+    const { body: submission } = await request(app)
+      .post('/api/assignments/' + work.id + '/submit')
+      .set('Authorization', 'Bearer ' + jwt.sign({ id: f.student.id }, process.env.JWT_SECRET))
+      .attach('file', Buffer.from('答案'), 'answer.txt')
+      .expect(201)
     const uploaded = await request(app)
       .post('/api/courses/' + f.course.id + '/materials')
       .set('Authorization', 'Bearer ' + jwt.sign({ id: f.teacher.id }, process.env.JWT_SECRET))

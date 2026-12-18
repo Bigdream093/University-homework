@@ -210,8 +210,8 @@ export function validPreviewCountLimit(value) {
   return Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10
 }
 
-export function previewCountAllowed(count, { required, max = 3, online = false }) {
-  if (online || !required) return count === 0
+export function previewCountAllowed(count, { required, max = 3 }) {
+  if (!required) return count === 0
   return count >= 1 && count <= Number(max)
 }
 

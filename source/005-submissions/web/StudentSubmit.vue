@@ -65,7 +65,13 @@ const submissionDraft = useSubmitDraft({
   answerValues,
   questions,
 })
-const { contentBaseline } = submissionDraft
+const { contentBaseline, draftStatus } = submissionDraft
+const designatedSubmitter = computed(() => {
+  const id = context.value.group?.submitter_id
+  return id
+    ? context.value.members?.find((member) => Number(member.student_id) === Number(id))
+    : null
+})
 const saveDraft = submissionDraft.saveDraft
 const setRequiredAnswer = submissionDraft.setRequiredAnswer
 
@@ -80,6 +86,7 @@ const { refreshPolicy, failureCategory } = useSubmitPolicy({
   syncServerTime,
 })
 let resetSubmissionIntent = () => {}
+let restoreSubmissionRecovery = () => {}
 const { load } = useSubmitPage({
   assignmentId: () => route.params.id,
   assignment,
@@ -98,6 +105,13 @@ const { load } = useSubmitPage({
   submissionDraft,
   syncServerTime,
   resetIntent: () => resetSubmissionIntent(),
+  restoreRecovery: () => restoreSubmissionRecovery(),
+  hasUnsavedWork,
+  canSyncGroup: () =>
+    !submissionLocked.value &&
+    !uploadBusy.value &&
+    submissionState.value.kind === 'idle' &&
+    !receiptDialog.value,
 })
 watch(
   currentTime,
@@ -109,28 +123,49 @@ watch(
 const deadlineView = computed(() => {
   if (serverLate.value === true) return { ...deadline.value, kind: 'late' }
   if (serverLate.value === false && deadline.value.kind === 'late')
-    return { ...deadline.value, kind: 'normal', text: `截止：${context.value.effective_deadline}` }
+    return {
+      ...deadline.value,
+      kind: 'normal',
+      text: `截止：${context.value.effective_deadline}`,
+    }
   return deadline.value
 })
 const submissionStateTitle = computed(
   () =>
-    ({ uncertain: '提交结果待确认', conflict: '提交状态冲突', failed: '提交未完成' })[
-      submissionState.value.kind
-    ] || '',
+    ({
+      uncertain: '提交结果待确认',
+      conflict: '提交状态冲突',
+      failed: '提交未完成',
+    })[submissionState.value.kind] || '',
+)
+const showDeadlineReminder = computed(
+  () =>
+    pageLoaded.value &&
+    !submissionUncertain.value &&
+    !context.value.not_assigned &&
+    assignment.value.status === 'published' &&
+    assignment.value.course_status !== 'archived' &&
+    (!submission.value || editingSubmission.value || submission.value.status === 'returned'),
 )
 const submissionBlockReason = computed(() => {
   if (context.value.not_assigned) return '本次作业未安排你参与。'
   if (assignment.value.course_status === 'archived') return '课程已归档，只能查看提交记录。'
   if (assignment.value.status !== 'published') return '作业已关闭，暂时不能提交修改。'
   if (submission.value?.status === 'graded') return '作业已完成批改，提交已完成。'
-  if (!context.value.can_submit) return '当前账号暂时没有提交权限。'
-  if (submission.value?.status !== 'returned')
+  if (
+    context.value.group &&
+    !canSubmit.value &&
+    !submission.value?.can_submit &&
+    assignment.value.group_submit_policy !== 'any'
+  )
+    return '本组由指定成员提交，你可以查看本组提交历史。'
+  if (submission.value?.status === 'submitted')
     return '已达到允许的自行重交次数；如需修改请联系老师退回。'
-  return '当前暂时不能重新提交，请联系老师确认。'
+  return '当前账号暂时没有提交权限。'
 })
 const fileSizeLabel = computed(() => {
   const mb = assignment.value.max_file_mb || clientPolicy.defaultAssignmentFileMaxMb
-  return mb >= 1024 ? '1G' : `${mb}M`
+  return mb === 1024 ? '1 GB' : `${mb} MB`
 })
 // 作业级后缀名限制：如 ['dwg','zip']；为空表示不限制。
 const allowedExtensions = computed(() =>
@@ -151,6 +186,7 @@ const editorConstraints = computed(() => ({
   allowedExtensions: allowedExtensions.value,
   extensionLabel: extensionLabel.value,
   fileSizeLabel: fileSizeLabel.value,
+  maxBytes: (assignment.value.max_file_mb || clientPolicy.defaultAssignmentFileMaxMb) * 1024 ** 2,
 }))
 const editorUpload = computed(() => ({
   state: uploadState.value,
@@ -159,19 +195,38 @@ const editorUpload = computed(() => ({
   busy: uploadBusy.value,
   canPause: uploadCanPause.value,
   canCancel: uploadCanCancel.value,
+  canRestart: upload.canRestart?.value,
   loaded: uploadLoaded.value,
+  estimate: upload.estimate?.value,
   phase: uploadPhase.value,
 }))
 const sourceCheck = computed(() =>
   checkFile(file.value, allowedExtensions.value, assignment.value.max_file_mb),
 )
 
+async function restartUpload() {
+  try {
+    await ElMessageBox.confirm('将从头上传全部文件，已选文件和填写的内容会保留。', '重新上传', {
+      confirmButtonText: '重新上传',
+      cancelButtonText: '保留进度',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  if (upload.canRestart.value) await submit(true)
+}
 function resetFileSelection(clearDraft = false, assignmentId = String(route.params.id)) {
   file.value = null
   if (clearDraft) submissionDraft.clearFileName(assignmentId)
 }
 
 // 点击选择和拖拽 drop 都经 FileDropZone 触发这里，统一做后缀/大小校验。
+function selectSource(selected) {
+  if (selected !== file.value) upload.resetDisplay?.()
+  if (selected) file.value = selected
+  else resetFileSelection(true)
+}
 function acceptFile(selected) {
   if (!selected) return
   const validation = sourceCheck.value
@@ -189,22 +244,25 @@ function acceptFile(selected) {
 }
 watch(file, acceptFile)
 
-// 预览图要求（仅文档/文件作业）与双区域状态。
-const requirePreview = computed(
-  () =>
-    assignment.value.type === 'document' && Number(assignment.value.require_preview_image) === 1,
-)
+const requirePreview = computed(() => Number(assignment.value.require_preview_image) === 1)
 const previewMax = computed(() =>
   Math.min(10, Math.max(1, Number(assignment.value.preview_max_count ?? 3))),
 )
 const previews = ref([])
+function selectPreviews(files) {
+  if (
+    files.length !== previews.value.length ||
+    files.some((item, index) => item !== previews.value[index])
+  )
+    upload.resetDisplay?.()
+  previews.value = files
+}
 const receipt = ref(null)
 const receiptDialog = ref(false)
 const checklist = computed(() =>
   buildChecklist({
     questions: questions.value,
     answers: answers.value,
-    type: assignment.value.type,
     file: file.value,
     sourceCheck: sourceCheck.value,
     extensionLabel: extensionLabel.value,
@@ -215,40 +273,41 @@ const checklist = computed(() =>
   }),
 )
 const checklistComplete = computed(() => checklist.value.every((item) => item.ok))
-const { submit, resetIntent } = useSubmitFlow({
-  assignmentId: () => route.params.id,
-  assignment,
-  submission,
-  content,
-  editingSubmission,
-  submissionLocked,
-  confirming,
-  loading,
-  submissionState,
-  requestReference,
-  file,
-  previews,
-  checklist,
-  upload,
-  uploadPhase,
-  uploadState,
-  deadline,
-  serverLate,
-  saveDraft,
-  refreshPolicy,
-  failureCategory,
-  submissionDraft,
-  load,
-  onSuccess: async (result, targetAssignmentId) => {
-    if (String(route.params.id) !== targetAssignmentId) return
-    receipt.value = result
-    receiptDialog.value = true
-    resetFileSelection(false, targetAssignmentId)
-    previews.value = []
-    await load()
-  },
-})
+const { submit, cancelUpload, resetIntent, restoreRecovery, persistRecovery, reviewRecovery } =
+  useSubmitFlow({
+    assignmentId: () => route.params.id,
+    assignment,
+    submission,
+    content,
+    editingSubmission,
+    submissionLocked,
+    confirming,
+    loading,
+    submissionState,
+    requestReference,
+    file,
+    previews,
+    checklist,
+    upload,
+    uploadPhase,
+    deadline,
+    serverLate,
+    saveDraft,
+    refreshPolicy,
+    failureCategory,
+    submissionDraft,
+    load,
+    onSuccess: async (result, targetAssignmentId) => {
+      if (String(route.params.id) !== targetAssignmentId) return
+      receipt.value = result
+      receiptDialog.value = true
+      resetFileSelection(false, targetAssignmentId)
+      previews.value = []
+      await load()
+    },
+  })
 resetSubmissionIntent = resetIntent
+restoreSubmissionRecovery = restoreRecovery
 
 async function copyProblemReference() {
   if (!requestReference.value) return
@@ -330,6 +389,7 @@ useSubmitGuard({
   uploadBusy,
   hasUnsavedWork,
   saveDraft,
+  persistRecovery,
 })
 
 watch(
@@ -345,6 +405,7 @@ watch(
     resetFileSelection(false)
     previews.value = []
     receipt.value = null
+    receiptDialog.value = false
     answerValues.value = {}
     load()
   },
@@ -375,9 +436,10 @@ onUnmounted(() => {
       />
       <div class="assignment-header-tools">
         <SubmissionRecords
-          v-if="pageLoaded && !pageError"
+          v-if="(pageLoaded && !pageError) || receipt"
+          :key="route.params.id"
           ref="recordsRef"
-          :api-base="submission?.api_base || ''"
+          :api-base="submission?.api_base || receipt?.api_base || ''"
           @download="startHistoryDownload"
         />
       </div>
@@ -387,7 +449,7 @@ onUnmounted(() => {
     <LoadErrorRetry v-if="pageError" :message="pageError" @retry="load" />
 
     <el-alert
-      v-if="pageLoaded && deadlineView.kind === 'warning'"
+      v-if="showDeadlineReminder && deadlineView.kind === 'warning'"
       :title="deadlineView.text"
       description="请尽快完成并提交，避免网络或文件上传耗时造成迟交。"
       type="warning"
@@ -396,7 +458,7 @@ onUnmounted(() => {
       style="margin-bottom: 18px"
     />
     <el-alert
-      v-else-if="pageLoaded && deadlineView.kind === 'late'"
+      v-else-if="showDeadlineReminder && deadlineView.kind === 'late'"
       title="作业已超过截止时间"
       :description="canSubmit ? '本次提交将记为迟交，老师可以看到。' : ''"
       type="error"
@@ -405,27 +467,17 @@ onUnmounted(() => {
       style="margin-bottom: 18px"
     />
 
-    <el-alert
-      v-if="pageLoaded && !context.can_submit"
-      :title="
-        context.not_assigned
-          ? '本次作业未安排你参与'
-          : assignment.course_status === 'archived'
-            ? '课程已归档，只可查看历史'
-            : assignment.status !== 'published'
-              ? '作业已关闭'
-              : '本组由指定成员提交，你可以查看本组提交历史'
-      "
-      type="info"
-      :closable="false"
-    />
     <section v-if="context.group" class="panel submission-group">
       <div class="submission-group-head">
         <h3>本次作业小组：{{ context.group.name }}</h3>
         <span class="hint">{{ context.members?.length ?? 0 }} 人</span>
       </div>
       <GroupMemberList :members="context.members ?? []" />
-      <p class="submission-group-access">
+      <p v-if="designatedSubmitter && assignment.group_submit_policy !== 'any'" class="hint">
+        本组指定提交人：{{ designatedSubmitter.name }}
+      </p>
+      <p v-if="!submission" class="hint">本组尚未提交。</p>
+      <p v-if="canSubmit || !submission" class="submission-group-access">
         {{ context.can_submit ? '你可以代表本组提交。' : '当前账号没有本组提交权限。' }}
         全组共用提交次数和成果。
       </p>
@@ -437,14 +489,21 @@ onUnmounted(() => {
           <template v-if="Number(assignment.counts_toward_grade ?? 1) === 1">
             满分 {{ assignment.total_score }} ·
           </template>
-          允许自行重交
           {{
-            assignment.allow_resubmit_count === -1 ? '不限' : `${assignment.allow_resubmit_count}次`
+            assignment.allow_resubmit_count === 0
+              ? '不允许自行重交'
+              : assignment.allow_resubmit_count === -1
+                ? '自行重交不限次数'
+                : '可自行重交 ' + assignment.allow_resubmit_count + ' 次'
           }}
-          （不含首次提交，教师退回重做另计）
-          <template v-if="assignment.type !== 'online'">
-            · 单文件不超过 {{ fileSizeLabel }}</template
-          >
+        </p>
+        <p class="hint">
+          {{
+            assignment.submission_mode === 'append'
+              ? '追加提交会保留之前的文件。'
+              : '覆盖提交会替换之前的文件。'
+          }}
+          首次提交和教师退回后的补交不占重交次数。
         </p>
         <RichTextContent
           :content="assignment.description || '老师暂未填写详细要求。'"
@@ -452,13 +511,17 @@ onUnmounted(() => {
         />
         <p v-if="questions.length" class="hint">
           本作业设有
-          {{ questions.length }} 道必答题目，请在“提交作业”区域查看题目与答题规范，并逐题填写答案。
+          {{ questions.length }}
+          道必答题目，请在“提交作业”区域查看题目与答题规范，并逐题填写答案。
         </p>
       </section>
 
-      <aside class="panel" :class="{ 'late-submit-panel': deadlineView.kind === 'late' }">
+      <aside
+        class="panel"
+        :class="{ 'late-submit-panel': showDeadlineReminder && deadlineView.kind === 'late' }"
+      >
         <StudentSubmissionStatus
-          v-if="submission && !editingSubmission"
+          v-if="submission && !editingSubmission && !submissionUncertain"
           :submission="submission"
           :context="context"
           :can-submit="canSubmit"
@@ -466,12 +529,12 @@ onUnmounted(() => {
           @edit="startEditingSubmission"
         />
         <StudentSubmissionEditor
-          v-else
+          v-else-if="canSubmit || submissionUncertain"
           :assignment="assignment"
+          :draft-status="draftStatus"
           :submission="submission"
           :questions="questions"
           :answers="answers"
-          :content="content"
           :file="file"
           :previews="previews"
           :require-preview="requirePreview"
@@ -489,17 +552,29 @@ onUnmounted(() => {
           :loading="loading"
           :confirming="confirming"
           :deadline-view="deadlineView"
-          @update:content="content = $event"
-          @update:file="file = $event"
-          @update:previews="previews = $event"
+          @update:file="selectSource"
+          @update:previews="selectPreviews"
           @set-answer="setRequiredAnswer"
           @cancel-edit="cancelEditingSubmission"
           @submit="submit"
           @copy-reference="copyProblemReference"
+          @defer-recovery="closeReceiptAndReturn"
+          @review-recovery="reviewRecovery"
           @refresh-conflict="refreshAfterConflict"
           @pause-upload="upload.pause"
-          @cancel-upload="upload.cancel"
+          @restart-upload="restartUpload"
+          @cancel-upload="cancelUpload"
         />
+        <template v-else>
+          <h3>提交状态</h3>
+          <p class="hint">{{ submissionBlockReason }}</p>
+          <p v-if="questions.length" class="hint">必答题要求</p>
+          <ol v-if="questions.length">
+            <li v-for="question in questions" :key="question.id">
+              {{ question.title }}
+            </li>
+          </ol>
+        </template>
       </aside>
     </div>
 
@@ -519,7 +594,6 @@ onUnmounted(() => {
     <StudentSubmissionReceipt
       v-model="receiptDialog"
       :receipt="receipt"
-      :require-preview="requirePreview"
       @show-history="closeReceiptAndShowHistory"
       @return-to-course="closeReceiptAndReturn"
     />
@@ -590,6 +664,26 @@ onUnmounted(() => {
 .late-submit-panel {
   border-color: var(--color-danger-border);
   box-shadow: 0 10px 30px var(--color-shadow);
+}
+@media (max-width: 1120px), (max-height: 640px) {
+  .assignment-header {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .assignment-heading h1 {
+    font-size: 21px;
+  }
+  .detail-grid {
+    gap: 12px;
+  }
+  .detail-grid > .panel {
+    min-width: 0;
+    padding: 14px;
+    overflow-wrap: anywhere;
+  }
+  .submission-group {
+    padding: 14px;
+  }
 }
 @media (max-width: 800px) {
   .assignment-header {

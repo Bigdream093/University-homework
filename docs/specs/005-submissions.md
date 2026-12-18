@@ -2,16 +2,23 @@
 
 ## 学生作业提交规则
 
-学生从课程作业卡片点击「查看详情并提交」，进入这项作业的独立提交页。个人作业按学生保存，小组作业按发布时的成员快照保存。小组成员共用提交记录与次数，可提交的成员由教师设置的规则决定。作业发布、成员快照与延期规则见 [004 作业管理](004-assignments.md)。
+学生可点「最近待交」卡片上的「去提交」，也可展开作业查看详情。个人作业按学生保存，分组作业按发布时固定的作业名单保存。全组共用记录和重交次数。名单与有效截止规则见 [004 作业管理](004-assignments.md)。
 
-文件作业按要求选择源文件和预览图，在线作答在页面填写文字。服务器确认保存后才显示提交成功，并记录提交时间和迟交状态。个人源文件以「姓名_学号」命名，小组源文件以「第1组.组名」命名，未命名的小组只使用「第1组」这样的编号。文件保留扩展名。
+| 提交内容 | 要求 |
+| --- | --- |
+| 源文件 | 每次提交 1 个。按作业限制校验大小和格式，默认上限 250 MB |
+| 必答题答案 | 教师设置后须逐题填写，随源文件提交 |
+| 作业预览图 | 启用后至少 1 张，上限由教师设置。每张 JPG 或 PNG 不超过 20 MB |
+| 回执 | 服务端保存成功后生成。传输进度到达 100% 时仍需等待保存结果 |
+
+个人文件按「姓名_学号」命名，分组文件按「第1组.组名」命名。未命名的小组使用「第1组」。两者均保留原扩展名。
 
 ## 1. 模块功能
 
 1. **读取作业和当前提交**：进入提交页时加载要求、个人或小组身份、当前提交和可操作状态。
 2. **保存草稿和离页提醒**：在本机保留文字答案，恢复未提交内容，并提醒未保存或上传未决的离页操作。
 3. **检查并确认提交**：提交前刷新权限和截止，检查题目与文件，并确认迟交或覆盖历史。
-4. **上传并保存提交**：传输文件或在线答案，经服务器确认后保存当前提交、历史与回执。
+4. **上传并保存提交**：传输源文件、必答题答案和所需预览图，经服务器确认后保存当前提交、历史与回执。
 5. **暂停、继续和取消上传**：保留上传会话，按服务器已收到的位置继续传输，或取消未完成会话。
 6. **重交和退回后补交**：按作业规则主动重交，或在教师退回后补交，并保留相应历史。
 7. **查看提交历史**：学生查看本人或本组的各次提交和文件状态。
@@ -37,7 +44,11 @@
 | 距截止 24 小时以内，尚未超过 | 显示有效截止和倒计时提醒 | 确认提交 | 有原截止且符合资格时可申请 |
 | 已超过截止 | 显示有效截止和超时提醒 | 仍要迟交，点击后需再次确认 | 有原截止且符合资格时仍可申请 |
 
+以上提醒适用于开放作业的未交、退回重做或正在修改状态。查看已提交、已批改的作业时，按服务器保存的 `is_late` 显示准时或迟交，不按当前时间重新判定。原回执待确认期间不提示再次提交。
+
 #### 个人、分组与提交资格
+
+提交区统一说明无法提交的原因。个人作业区分已批改、重交次数已用尽、作业关闭和课程归档。只有分组作业中受指定提交人限制的成员才显示代交说明。
 
 | 本次作业身份 | 小组信息 | 提交区与延期 | 提交历史 |
 | --- | --- | --- | --- |
@@ -67,7 +78,9 @@
 | --- | --- |
 | [![指定提交人视角，显示超时和延期申请入口](../assets/screenshots/005-state-group-submitter.png)](../assets/screenshots/005-state-group-submitter.png) | [![普通组员视角，显示超时和无提交权限提示](../assets/screenshots/005-state-group-member.png)](../assets/screenshots/005-state-group-member.png) |
 
-两图使用同一作业。指定提交人会看到「本次提交将记为迟交，老师可以看到。」，填写必答题后可发起迟交或申请延期。普通组员看到超时提示和本组的提交权限说明，提交按钮禁用，仍可查看本组信息和已有记录。
+两图使用同一作业。指定提交人会看到「本次提交将记为迟交，老师可以看到。」，填写必答题后可发起迟交或申请延期。普通组员看到超时提示和本组的提交权限说明，不显示上传表单，仍可查看本组信息和已有记录。
+
+小组作业页在前台每 15 秒以及窗口重新获得焦点时，调用 `GET /assignments/:id/my-submission?summary=1`。接口只返回提交次数和状态，3 秒内合并重复触发。状态或次数变化时刷新详情，存在本地编辑时先提示冲突。正在提交、核对回执或查看成功弹窗时暂停检查。
 
 ### 1. 读取作业和当前提交
 
@@ -75,17 +88,23 @@
 
 ### 2. 保存草稿和离页提醒
 
-![填写在线答案后离开页面的确认弹窗](../assets/screenshots/005-draft-leave.png)
+![填写必答题答案后离开页面的确认弹窗](../assets/screenshots/005-draft-leave.png)
 
-填写在线答案后点击「← 课程作业」，页面弹出「离开提交页面」。可以点「继续填写」留在原页，也可以选择「保留草稿并离开」。
+填写必答题答案后点击「← 课程作业」，页面弹出「离开提交页面」。可以点「继续填写」留在原页，也可以选择「保留草稿并离开」。
 
 用同一浏览器和账号重新打开这项作业，先前输入的文字会回填到答案框。离开前选过的源文件和预览图需要重新选择。
 
 ### 3. 检查并确认提交
 
-![填写必答题、选择源文件与预览图后的提交检查](../assets/screenshots/005-checklist.png)
+![作业源文件和预览图均未选择](../assets/screenshots/005-upload-empty.png)
 
-文件作业右侧按顺序提供必答题、源文件和预览图区。源文件可点击选择或拖放。选好预览图后可放大、删除或拖动排序。提交前查看下方清单，确认必答题已填写，源文件和预览图均符合作业要求。
+蓝色虚线框提示选择文件，绿色实线卡片表示本地已选。FileDropZone.vue 在替换前检查文件后缀和大小，选错时显示原因并保留原选择。点击「移除文件」会一并清除草稿中的源文件名。
+
+![选择源文件与预览图后的提交检查](../assets/screenshots/005-checklist.png)
+
+按作业要求显示必答题、作业源文件及作业预览图。源文件可更换或移除。PreviewImagePicker.vue 显示已选和剩余数量，达到上限时隐藏「继续添加图片」，删除后恢复。点击图片可放大，拖动卡片可调整顺序。提交检查通过后仍须点击提交并等待回执。
+
+![预览图达到上限后先移除再更换](../assets/screenshots/005-preview-full.png)
 
 ![超过截止时间后的迟交确认弹窗](../assets/screenshots/005-late-confirm.png)
 
@@ -95,19 +114,23 @@
 
 ![文件上传中的进度、已传大小和操作按钮](../assets/screenshots/005-upload-progress.png)
 
-上传中可查看当前进度、已传大小和正在上传的文件。在线文字作答提交后直接等待服务器保存结果。
+上传中可查看当前进度、已传大小和正在上传的文件。传输完成后仍需等待服务器确认保存。
 
 ![服务器确认保存后的提交成功弹窗](../assets/screenshots/005-receipt.png)
 
-保存确认后，页面弹出「提交成功」，显示回执编号、提交时间、迟交状态、源文件名称、预览图数量和提交次数。点「查看本次提交」可打开提交历史。
+服务器确认保存后，弹窗显示提交时间、准时或迟交标记、源文件名。有预览图时显示张数。点「查看提交历史」核对记录，点「返回课程」离开，点右上角 × 留在提交页。
 
-### 5. 暂停、继续和取消上传
+### 5. 暂停、继续、重新上传和取消
 
 ![暂停后显示继续上传和取消上传按钮](../assets/screenshots/005-upload-paused.png)
 
-传输时点击「暂停」，页面会显示「继续上传」。点击后从服务器确认的进度继续。刷新后恢复时，需重新选择同一文件。
+传输时点击「暂停」，页面会显示「继续上传」。点击后从服务器确认的进度继续。刷新或关闭窗口后，使用同一设备、站点和账号，重新选择原文件、原顺序预览图并保留原答案。本地存储可用时按作业保留 24 小时的会话编号、签名和请求编号，不保存文件内容。服务端仍有匹配进度才会续传。
 
-如果要放弃这次传输，点击「取消上传」。页面确认取消后，可重新发起提交。
+网络中断后，页面先查询服务器进度并尝试恢复。若自动恢复未成功，优先点「继续上传」。点「重新上传」并确认会保留当前页面中的答案、源文件和预览图，从头上传全部文件。主动暂停时不显示此按钮。
+
+![学生上传中断后可继续、重新上传或取消](../assets/screenshots/005-upload-recovery.png)
+
+点击「取消上传」可停止本次传输。如果已进入保存阶段，请先查提交结果，以回执为准。
 
 ### 6. 重交和退回后补交
 
@@ -121,9 +144,9 @@
 
 ### 7. 查看提交历史
 
-![在线作业的提交历史，显示当前版本与历史提交](../assets/screenshots/005-history.png)
+![提交历史按时间倒序显示，展开后查看回执](../assets/screenshots/005-history.png)
 
-点击页头的「提交历史」，可查看提交人、提交时间、迟交状态和文件可用性。在下方「全部提交历史」中，仍可用的源文件或在线作答可点「下载此版本」。上图的记录卡片供查看。
+从页头点「提交历史」。每次提交只占一行，按记录展示当前有效、追加保留、已替换和教师退回。退回时在最新历史行写入 `was_returned`，升级时只追溯仍处于退回状态的最新记录。准时或迟交按提交时的有效截止时间判定，文件能否下载按当前状态显示。点「展开」查看回执编号、当时的截止时间、预览图数量和答案。分组作业还显示实际提交人和组名。
 
 ### 8. 申请和撤回延期
 
@@ -134,6 +157,8 @@
 申请时填写希望延至的时间和理由。提交后可在待审批记录上点击「撤回申请」。撤回成功后，该记录显示「已撤回」。
 
 ## 3. 前端
+
+`useChunkUpload` 用近期已传字节增量估算每秒速度及剩余时间，上传暂停、进度回退或进入保存阶段时清空估值。
 
 ### 1. 界面
 
@@ -165,7 +190,7 @@ flowchart TD
 | 005 独有 | [StudentSubmissionEditor.vue](../../source/005-submissions/web/components/StudentSubmissionEditor.vue) | `set-answer`、`update:file`、`update:previews`、`submit 事件` | 显示答题、文件和预览图输入、检查清单及上传操作。 |
 | 005 独有 | [StudentSubmissionStatus.vue](../../source/005-submissions/web/components/StudentSubmissionStatus.vue) | `edit 事件` | 显示当前提交、教师评语、退回原因与重交入口。 |
 | 005 独有 | [StudentSubmissionReceipt.vue](../../source/005-submissions/web/components/StudentSubmissionReceipt.vue) | `show-history`、`return-to-course 事件` | 保存成功后显示编号、时间、文件、次数和返回入口。 |
-| 005 独有 | [SubmissionRecords.vue](../../source/005-submissions/web/components/SubmissionRecords.vue) | `open()`、`download()` | 查询个人或小组历史与回执，构造历史版本下载参数。 |
+| 005 独有 | [SubmissionRecords.vue](../../source/005-submissions/web/components/SubmissionRecords.vue) | `open()`、`download()` | 按版本显示历史，展开查看回执，构造对应版本的下载参数。 |
 | `_shared` | [FileDropZone.vue](../../source/_shared/web/shared/files/upload/FileDropZone.vue) | `onChange()`、`onDrop()` | 选择或拖入源文件，显示格式和大小限制。 |
 | `_shared` | [PreviewImagePicker.vue](../../source/_shared/web/shared/files/upload/PreviewImagePicker.vue) | `addFiles()`、`remove()`、`showPreview()` | 选择、排序、删除和预览图片。 |
 | `_shared` | [StudentDeadlineCard.vue](../../source/_shared/web/shared/business/deadlines/StudentDeadlineCard.vue) | `deadline` 属性 | 显示本次作业的有效截止，无截止时提示「暂无截止时间」。 |
@@ -205,7 +230,7 @@ flowchart TD
 | 归属 | 文件 | 方法或入口 | 作用 |
 | --- | --- | --- | --- |
 | 005 独有 | [StudentSubmit.vue](../../source/005-submissions/web/StudentSubmit.vue) | `sourceCheck`、`acceptFile()`、`checklist` | 根据当前文件和作业限制计算检查结果。选文件时用这份结果提示错误，生成清单时也用它判断源文件是否合格。 |
-| 005 独有 | [useSubmitPage.js](../../source/005-submissions/web/behaviors/useSubmitPage.js) | `load()` | 读取作业要求、提交资格和已有记录。有必答题时先转换旧答案或草稿，校验通过后统一更新页面。失败时保留草稿并提供重试。 |
+| 005 独有 | [useSubmitPage.js](../../source/005-submissions/web/behaviors/useSubmitPage.js) | `load()` | 读取作业要求、提交资格和已有记录。初次打开或已有标准格式答案不再额外请求，只有旧版草稿调用答案转换。失败时保留草稿并提供重试。 |
 | 005 独有 | [submitRules.js](../../source/005-submissions/web/submitRules.js) | `checkFile()`、`buildChecklist()`、`confirmCopy()` | `checkFile()` 检查源文件后缀和大小。`buildChecklist()` 直接接收文件检查结果，列出必答题、源文件和预览图的完成情况。`confirmCopy()` 生成迟交或覆盖的弹窗文案。 |
 | 005 独有 | [useSubmitFlow.js](../../source/005-submissions/web/behaviors/useSubmitFlow.js) | `submit()`、`intentKey()`(识别重试是否还是同一次提交)、`confirmSubmit()` | 清单通过后一次取齐本次提交的数据，供生成请求标识、预检查和上传共用。刷新资格后按需弹窗，后端预检查通过才上传。 |
 | 005 独有 | [useSubmitPolicy.js](../../source/005-submissions/web/behaviors/useSubmitPolicy.js) | `refreshPolicy()` | 向服务器查询当前能否提交、有效截止时间和是否迟交，并更新页面。 |
@@ -216,24 +241,21 @@ flowchart TD
 
 #### 文件关系图
 
-上传从 `useSubmitFlow.js` 进入页面装配的上传工具。有实际文件时走分片会话，没有实际文件时交给普通提交工具。离页保护和草稿存储在本地处理。
+学生页面必须选择源文件，提交检查通过后使用分片上传。刷新页面可以恢复必答题草稿和文件名，但要重新选择本地文件。上传到一半时，服务器确认的字节数决定续传位置。
 
 ```mermaid
 flowchart TD
-  P["StudentSubmit.vue"] --> F["useSubmitFlow.js<br/>发起上传"]
-  F -.->|"调用页面传入的 upload.start()"| U["useChunkUpload.js"]
-  U -->|"有文件，处理分片会话"| A["apiRequest.js"]
-  U -->|"无文件，委托普通提交"| N["useUpload.js"]
-  N -->|"普通提交和结果查询"| A
-  U --> C["uploadCache.js<br/>保存上传状态"]
-  N --> C
-  P --> G["useSubmitGuard.js<br/>离页保护"]
-  P --> D["useSubmitDraft.js<br/>保存文字草稿"]
-  G -.->|"调用页面传入的 saveDraft()"| D
+  P["StudentSubmit.vue"] --> F["useSubmitFlow.js 发起提交"]
+  F --> U["useChunkUpload.js 分片上传"]
+  F --> N["useUpload.js 请求编号和指纹"]
+  U --> A["apiRequest.js"]
+  U --> C["uploadCache.js 上传进度"]
+  P --> G["useSubmitGuard.js 离页保护"]
+  G --> D["useSubmitDraft.js 保存草稿"]
   D --> B["draftStorage.js"]
 ```
 
-普通提交和分片上传都接后端图 3。`useSubmitFlow.js` 还使用 `useUpload.js` 提供的请求编号与指纹工具。
+兼容客户端可通过普通表单上传源文件。普通表单与分片上传最终调用同一保存逻辑，见后端图 3。
 
 #### 常见文件和功能
 
@@ -413,7 +435,7 @@ flowchart TD
 
 **实现方法**
 
-1. `useSubmitDraft.js` 用 `draftStorage.js` 的 `readDraftText()` 和 `writeDraftText()` 读写 `sessionStorage`。页面加载后先设置已保存内容的基线，再恢复本机草稿。逐题作答通过 `POST /api/assignments/:id/answer-view` 转换为当前题目的输入字段。
+1. `useSubmitDraft.js` 用 `draftStorage.js` 的 `readDraftText()` 和 `writeDraftText()` 优先读写按站点、账号和作业隔离的 `localStorage`，兼容旧版 `sessionStorage`。可直接匹配题号的草稿在本地恢复。旧版或不匹配的答案通过 `POST /api/assignments/:id/answer-view` 转换为当前题目的输入字段。
 2. `useSubmitGuard.js` 在路由离开或切换作业时检查未保存内容。普通未保存状态先写入草稿，再询问是否离开。提交进行中或结果未确认时阻止站内离页。刷新或关闭页面时，由 `beforeunload` 触发浏览器提示。
 3. `useSubmitFlow.js` 收到确认成功的提交结果后清理相应的内容和文件名。提交失败或结果未确认时保留草稿。
 
@@ -440,19 +462,19 @@ flowchart TD
 
 ### 上传并保存提交
 
-**实现原理**　有实际文件时分片上传，只有在线答案时一次提交表单。两条路径都交给 `saveSubmission()` 正式保存。传输完成后，页面以服务端返回或查询到的保存结果确认提交成功。
+**实现原理**　学生页面使用分片上传，兼容接口支持携带源文件的普通表单。两条路径都交给 `saveSubmission()` 正式保存。传输完成后，页面以服务端返回或查询到的保存结果确认提交成功。
 
 **实现方法**
 
 1. **分片上传**　`useChunkUpload.js` 的 `start()` 调用 `POST /api/upload-sessions` 创建会话，传入作业编号、`base_version`、答题元数据和文件清单。`uploadSessionApi.js` 将分片交给 `uploadSessions.js` 的 `writeUploadChunk()` 校验偏移、长度和 SHA-256。文件收齐后，`POST /api/upload-sessions/:id/complete` 触发 `completeUploadSession()`，复核规则并准备源文件及预览图。
-2. **普通提交**　没有文件时，`start()` 委托 `useUpload.js` 的 `run()` 请求 `POST /api/assignments/:id/submit`。`submissionApi.js` 经 `multipartUpload.js` 接收表单，再由 `requestTracking.js` 的 `runTrackedOperation()` 执行保存回调。相同请求编号和内容指纹已成功时，可复用原结果。
+2. **普通提交**　兼容客户端可携带源文件请求 `POST /api/assignments/:id/submit`。`submissionApi.js` 经 `multipartUpload.js` 接收表单，再由 `requestTracking.js` 的 `runTrackedOperation()` 执行保存回调。相同请求编号和内容指纹已成功时，可复用原结果。
 3. **保存与确认**　`submissionSave.js` 的 `saveSubmission()` 在事务内复核权限、版本、答案和文件约束，按有效截止记录迟交，保存当前记录、历史、预览图和 `receipt_no`。网络结果不明时，分片查会话，普通提交查 `GET /api/assignments/:id/upload-status/:key`。确认成功后清理草稿并显示 `StudentSubmissionReceipt.vue`。
 
 ```mermaid
 flowchart TD
-  U["useChunkUpload.js 选择上传方式"]
-  U -->|"有文件"| C["分片会话收齐后完成"]
-  U -->|"只有在线答案"| N["普通表单进入保存回调"]
+  U["提交源文件与答题信息"]
+  U -->|"分片上传"| C["分片会话收齐后完成"]
+  U -->|"兼容接口"| N["普通表单进入保存回调"]
   C --> S["submissionSave.js 复核并保存"]
   N --> S
   S --> R["确认保存成功后显示回执"]
@@ -466,7 +488,8 @@ flowchart TD
 
 1. **暂停**　`StudentSubmissionEditor.vue` 的暂停操作调用 `useChunkUpload.js` 的 `pause()`，中止当前分片请求。`uploadCache.js` 保留会话编号、提交签名和请求标识。
 2. **继续**　再次运行 `start()` 时，以答案、版本和文件信息生成签名。签名匹配则调用 `GET /api/upload-sessions/:id`，按各文件的 `uploaded_bytes` 从服务端已确认的位置继续。页面重进后须重新选择匹配的文件。没有可恢复的会话时重新创建。
-3. **取消**　`cancel()` 调用 `DELETE /api/upload-sessions/:id`，由 `cancelUploadSession()` 清理未完成会话。成功后清除本地会话线索。保存进行中时服务端拒绝取消，页面需先确认保存结果。
+3. **取消**　`cancel()` 调用 `DELETE /api/upload-sessions/:id`，由 `cancelUploadSession()` 清理未完成会话。客户端立即清除本地会话线索。若服务器清理未确认，页面会提示。保存进行中时服务端拒绝取消，页面需先确认保存结果。
+4. **重新上传**　确认后重新执行资格和版本检查。匹配的旧会话如果已保存或正在保存，直接展示结果或提示查询。其余情况通过创建新会话替换原任务。服务端在事务提交后中止旧接收流，所有写入退出后再清理临时文件。
 
 ```mermaid
 flowchart TD
@@ -485,8 +508,9 @@ flowchart TD
 **实现方法**
 
 1. `StudentSubmissionStatus.vue` 根据记录状态和提交资格显示重交或补交入口，并展示服务端返回的非空评语。确认后沿用检查和上传流程，`useSubmitFlow.js` 将当前记录的 `submit_count` 作为 `base_version` 传给后端，首次提交传 `0`。
-2. `saveSubmission()` 在事务内读取当前记录，复核状态与主动重交额度，再用当前 `submit_count` 比对 `base_version`。若同组成员已提交新版本，则返回 `409`，页面保留输入供刷新后重新确认。
-3. 保存成功后，当前记录恢复为已提交状态，更新次数并清空上一轮评分、评语和退回原因。覆盖模式将旧源文件和旧预览图标为已替换并登记清理，保留历史答案和回执。追加模式保留各次可用文件。
+2. **重交方式变动**。提交预检携带 `metadata.submission_mode`，分片会话保存创建时的方式。完成上传和最终写入时再次校验。普通表单优先核对页面传入的重交方式。旧客户端未传此字段时，只能从请求开始时检查。若教师在重交过程中切换覆盖与追加，返回 409，保留原文件。学生点「获取最新状态」后按最新规则重新确认。首次提交不受此限制。
+3. `saveSubmission()` 在事务内读取当前记录，复核状态与主动重交额度，再用当前 `submit_count` 比对 `base_version`。若同组成员已提交新版本，则返回 `409`，页面保留输入供刷新后重新确认。
+4. 保存成功后，当前记录恢复为已提交状态，更新次数并清空上一轮评分、评语和退回原因。覆盖模式将旧源文件和旧预览图标为已替换并登记清理，保留历史答案和回执。追加模式保留各次可用文件。
 
 ```mermaid
 flowchart TD
@@ -499,12 +523,12 @@ flowchart TD
 
 ### 查看提交历史
 
-**实现原理**　提交时保存回执快照，查看历史时同时读取当前文件状态。学生可查看本人或本组的历史与回执卡片，并在「全部提交历史」下载仍可用的源文件或在线作答。
+**实现原理**　提交时保存回执快照。查看时以历史版本为准，关联对应回执并检查文件是否仍可下载。没有回执的旧记录仍显示，缺少的快照信息不作推断。
 
 **实现方法**
 
-1. `SubmissionRecords.vue` 的 `open()` 并行读取 `GET /history` 与 `GET /receipts`。这两个路径挂在 `/api/submissions/:id` 或 `/api/group-submissions/:id` 下，由 `submissionApi.js` 核对归属，再由 `submissionQueries.js` 返回历史详情、回执快照及文件状态。
-2. 文件状态为 `available` 或 `online` 时，历史项显示「下载此版本」。组件把 `history_id` 和个人或小组标识交给 `StudentSubmit.vue`，再由 `useDownload.js` 发起下载。
+1. `SubmissionRecords.vue` 只请求一次 `GET /history`。个人和小组分别使用 `/api/submissions/:id` 和 `/api/group-submissions/:id` 前缀。`submissionApi.js` 核对归属，`historyRows()` 按对应历史外键左连接回执，按历史 ID 倒序返回。旧客户端仍可使用 `GET /receipts`。
+2. 文件状态为 `available` 或 `online` 时，历史项显示「下载」。组件把 `history_id` 和个人或小组标识交给 `StudentSubmit.vue`，再由 `useDownload.js` 发起下载。
 3. 网页端通过 `downloadApi.js` 申请票据再取文件，签发与取文件时都会核对权限和指定版本。桌面端通过认证访问 `GET /file?history_id=…`。两条路径都由 `submissionFiles.js` 返回获授权的源文件或在线答案文本。历史预览图的访问和票据由 `previewApi.js` 处理。图片预览和教师打包见 [006 教师批改](006-grading.md)。
 
 ```mermaid
@@ -539,3 +563,10 @@ flowchart TD
 在 `source/` 下运行 `node --test "005-submissions/test/*.test.js"`。
 
 [通用上传重试](../../source/_shared/test/web-upload-client.test.js)、[流式写入与请求超时](../../source/_shared/test/server-upload-streaming.test.js)和[课程到批改的完整流程](../../source/_shared/test/server-complete-workflow-course-assignment-submit-grade-privacy.test.js)由跨模块测试覆盖。教师提交列表、期末权重和资料分片保存的测试分别在 [006](../../source/006-grading/test/web-submission-lists.test.js)、[007](../../source/007-summary/test/server-final-assignment-weights.test.js) 和 [009](../../source/009-materials/test/server-material-upload-sessions.test.js)。
+
+### 离页后继续确认原回执
+
+- 进入最终保存前记录原分片会话、问题编号和用于恢复的签名，按站点、账号、作业保存在本机，不保存文件内容。记录写不进去时，只允许在当前页继续查询，并提示复制问题编号。
+- 再次打开时只通过只读接口按本次会话 ID 核对结果。服务器把提交和会话回执索引放在同一个事务中；原会话过期或被清理后也可找回保存成功的回执。找不到旧版索引时状态为「未确认」，不以提交次数或最新回执推定成功。
+- 续传须使用原文件、预览图和答案。取消恢复中的上传后保留待确认状态。收到失败或取消结果后，解除原查询。
+- 仅当原会话返回 `unknown` 时显示「核对提交记录」。再次查询仍为 `unknown` 后，读取最新作业页，展示最近提交时间和文件名或暂无记录。学生选择「已核对，结束查询」后只移除对应的本机查询标记，重新读取作业和提交权限。不会自动重交或撤销已有记录。取消核对、网络异常或服务器仍在处理时保留原查询。

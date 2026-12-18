@@ -20,6 +20,14 @@ test('group preview history uses the group history id and enforces course member
     { name: '看图组', member_ids: [alice, bob], leader_id: alice },
     201,
   )
+  await call(
+    'teacher',
+    'post',
+    '/courses/' + c.id + '/groups',
+    { member_ids: [cara], leader_id: cara },
+    201,
+  )
+  await lockGroups('teacher', c.id)
   const assignmentRow = await call(
     'teacher',
     'post',
@@ -36,14 +44,6 @@ test('group preview history uses the group history id and enforces course member
     },
     201,
   )
-  await call(
-    'teacher',
-    'post',
-    '/courses/' + c.id + '/groups',
-    { member_ids: [cara], leader_id: cara },
-    201,
-  )
-  await lockGroups('teacher', c.id)
   await call('teacher', 'post', '/assignments/' + assignmentRow.id + '/groups/snapshot', {})
   await call('teacher', 'post', '/assignments/' + assignmentRow.id + '/publish')
   const submitted = await submitWithPreviews('alice', assignmentRow, 'group-preview-history', [

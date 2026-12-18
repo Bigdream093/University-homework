@@ -14,6 +14,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 const items = ref([])
+const problem = ref('')
 const dragging = ref(false)
 const previewDialog = ref(false)
 const activePreview = ref(null)
@@ -23,13 +24,64 @@ const galleryItems = computed(() =>
 const galleryIndex = computed(() =>
   Math.max(
     0,
-    items.value.findIndex((item) => item.url === activePreview.value?.url),
+    items.value.findIndex((item) => item.id === activePreview.value),
   ),
 )
 let dragDepth = 0
 const listEl = ref(null)
 const inputId = `preview-picker-${Math.random().toString(36).slice(2, 10)}`
 let sortable
+let nextId = 0
+let thumbnailQueue = Promise.resolve()
+let disposed = false
+
+// Decode one image at a time and never use the original in the reorder grid.
+async function createThumbnail(file) {
+  let bitmap, imageUrl
+  try {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        bitmap = await createImageBitmap(file)
+      } catch {
+        // The browser's img decoder accepts some images that ImageBitmap rejects.
+      }
+    }
+    const image =
+      bitmap ||
+      (await new Promise((resolve, reject) => {
+        const element = new Image()
+        element.onload = () => resolve(element)
+        element.onerror = reject
+        imageUrl = URL.createObjectURL(file)
+        element.src = imageUrl
+      }))
+    const scale = Math.min(1, 360 / Math.max(image.width, image.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.width * scale))
+    canvas.height = Math.max(1, Math.round(image.height * scale))
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
+  } finally {
+    bitmap?.close()
+    if (imageUrl) URL.revokeObjectURL(imageUrl)
+  }
+}
+function queueThumbnail(id) {
+  thumbnailQueue = thumbnailQueue.then(async () => {
+    const item = !disposed && items.value.find((entry) => entry.id === id)
+    if (!item) return
+    try {
+      const blob = await createThumbnail(item.file)
+      if (blob && !disposed && items.value.some((entry) => entry.id === id))
+        item.thumbnailUrl = URL.createObjectURL(blob)
+    } catch {
+      // Preview creation is optional; the original remains selectable for full view and upload.
+    }
+  })
+}
+function releaseThumbnail(item) {
+  if (item.thumbnailUrl) URL.revokeObjectURL(item.thumbnailUrl)
+}
 
 function emitUpdate() {
   emit(
@@ -39,6 +91,7 @@ function emitUpdate() {
 }
 function addFiles(list) {
   if (props.disabled || !list || !list.length) return
+  problem.value = ''
   let wrongType = 0
   for (const file of list) {
     if (items.value.length >= props.max) {
@@ -50,12 +103,14 @@ function addFiles(list) {
       continue
     }
     if (file.size > clientPolicy.previewMaxBytes) {
-      ElMessage.warning(`“${file.name}”超过 20M，已跳过`)
+      problem.value = `“${file.name}”超过 20 MB，已跳过`
       continue
     }
-    items.value.push({ file, url: URL.createObjectURL(file) })
+    const id = ++nextId
+    items.value.push({ id, file, thumbnailUrl: '' })
+    queueThumbnail(id)
   }
-  if (wrongType) ElMessage.warning(`预览图仅支持 jpg/png，已忽略 ${wrongType} 个文件`)
+  if (wrongType) problem.value += ` 仅支持 JPG、PNG，已跳过 ${wrongType} 个其他格式的文件。`
   emitUpdate()
 }
 function onChange(event) {
@@ -64,22 +119,26 @@ function onChange(event) {
 }
 function remove(index) {
   if (props.disabled) return
+  problem.value = ''
   const [removed] = items.value.splice(index, 1)
-  if (activePreview.value?.url === removed.url) {
+  if (activePreview.value === removed.id) {
     previewDialog.value = false
     activePreview.value = null
   }
-  URL.revokeObjectURL(removed.url)
+  releaseThumbnail(removed)
   emitUpdate()
 }
 function showPreview(item) {
-  activePreview.value = item
+  activePreview.value = item.id
   previewDialog.value = true
+}
+function chooseMore() {
+  if (!props.disabled && remaining.value > 0) document.getElementById(inputId)?.click()
 }
 function activateWithKeyboard(event) {
   if (props.disabled || !['Enter', ' '].includes(event.key)) return
   event.preventDefault()
-  document.getElementById(inputId)?.click()
+  chooseMore()
 }
 function onEnter() {
   if (!props.disabled) {
@@ -101,7 +160,7 @@ watch(
   () => props.modelValue,
   (value) => {
     if (!value.length && items.value.length) {
-      for (const item of items.value) URL.revokeObjectURL(item.url)
+      for (const item of items.value) releaseThumbnail(item)
       items.value = []
       previewDialog.value = false
       activePreview.value = null
@@ -132,14 +191,21 @@ watch(
   (disabled) => sortable?.option('disabled', disabled),
 )
 onUnmounted(() => {
-  for (const item of items.value) URL.revokeObjectURL(item.url)
+  disposed = true
+  for (const item of items.value) releaseThumbnail(item)
   sortable?.destroy()
 })
-const countText = computed(() => `已选 ${items.value.length}/${props.max} 张`)
+const remaining = computed(() => props.max - items.value.length)
 </script>
 
 <template>
-  <div>
+  <div
+    :class="{ 'preview-choice': items.length, disabled, dragging }"
+    @dragenter.prevent="onEnter"
+    @dragover.prevent
+    @dragleave.prevent="onLeave"
+    @drop.prevent="onDrop"
+  >
     <input
       :id="inputId"
       type="file"
@@ -150,16 +216,13 @@ const countText = computed(() => `已选 ${items.value.length}/${props.max} 张`
       @change="onChange"
     />
     <label
+      v-if="!items.length"
       :for="inputId"
       class="upload-dropzone file-dropzone preview-zone"
-      :class="{ dragging, disabled }"
+      :class="{ dragging, disabled, invalid: problem }"
       role="button"
       tabindex="0"
       :aria-disabled="disabled"
-      @dragenter.prevent="onEnter"
-      @dragover.prevent
-      @dragleave.prevent="onLeave"
-      @drop.prevent="onDrop"
       @keydown="activateWithKeyboard"
     >
       <span class="upload-dropzone__icon" aria-hidden="true">
@@ -171,7 +234,7 @@ const countText = computed(() => `已选 ${items.value.length}/${props.max} 张`
       </span>
       <span class="upload-dropzone__main">
         <strong class="upload-dropzone__title">{{
-          dragging ? '松开即可加入图片' : '添加预览图片'
+          dragging ? '松开即可加入图片' : '选择作业预览图'
         }}</strong>
         <span class="upload-dropzone__selected">点击选择或拖拽图片到这里</span>
       </span>
@@ -183,19 +246,24 @@ const countText = computed(() => `已选 ${items.value.length}/${props.max} 张`
         <span class="upload-dropzone__tag">单张不超过 20 MB</span>
       </span>
     </label>
-    <div class="preview-meta-row">
-      <strong>{{ countText }}</strong>
-      <span>拖动图片卡片调整顺序，老师会按此顺序查看</span>
+    <div v-if="items.length" class="preview-meta-row">
+      <strong role="status">✓ 已选择 {{ items.length }} 张预览图</strong>
+      <span>{{ remaining > 0 ? '还可添加 ' + remaining + ' 张' : '已达到数量上限' }}</span>
     </div>
     <div ref="listEl" class="preview-thumbs" :class="{ disabled }">
-      <div v-for="(item, index) in items" :key="item.url" class="preview-thumb">
+      <div v-for="(item, index) in items" :key="item.id" class="preview-thumb">
         <button
           type="button"
           class="preview-thumb__image preview-action"
           :aria-label="`放大查看第 ${index + 1} 张预览图`"
           @click="showPreview(item)"
         >
-          <img :src="item.url" :alt="`第 ${index + 1} 张预览图`" />
+          <img
+            v-if="item.thumbnailUrl"
+            :src="item.thumbnailUrl"
+            :alt="`第 ${index + 1} 张预览图`"
+          />
+          <span v-else>点击预览原图</span>
         </button>
         <span class="preview-order">{{ index + 1 }}</span>
         <button
@@ -212,6 +280,16 @@ const countText = computed(() => `已选 ${items.value.length}/${props.max} 张`
         >
       </div>
     </div>
+    <div v-if="items.length" class="preview-meta-row">
+      <el-button v-if="remaining > 0" size="small" :disabled="disabled" @click="chooseMore"
+        >＋ 继续添加图片</el-button
+      >
+      <span
+        >点击放大，点 × 移除。{{ items.length > 1 ? '拖动卡片可调整顺序。' : ''
+        }}{{ remaining <= 0 ? '先移除再更换。' : '' }}</span
+      >
+    </div>
+    <p v-if="problem" class="choice-error" role="alert">{{ problem }}</p>
     <ImagePreviewDialog
       v-model="previewDialog"
       :previews="galleryItems"
@@ -238,13 +316,13 @@ const countText = computed(() => `已选 ${items.value.length}/${props.max} 张`
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px 14px;
-  margin: 12px 0 8px;
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 .preview-meta-row strong {
-  color: var(--color-primary);
+  color: inherit;
   font-size: 14px;
 }
 .preview-thumbs {

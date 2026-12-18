@@ -57,7 +57,7 @@ router.post('/courses/:id/students', auth, teacherOnly, (req, res) => {
   let user = db.prepare('SELECT * FROM users WHERE username=?').get(username)
   let credentials
   if (!user) {
-    credentials = createStudentPassword({ initial: true })
+    credentials = createStudentPassword()
     const info = db
       .prepare(
         "INSERT INTO users(username,password_hash,name,role,created_at) VALUES(?,?,?,'student',datetime('now','+08:00'))",
@@ -83,7 +83,6 @@ router.post('/courses/:id/students', auth, teacherOnly, (req, res) => {
     .status(info.changes ? 201 : 200)
     .json({
       reactivated,
-      ...(credentials?.temporary ? { temporaryPassword: credentials.password } : {}),
       message: reactivated
         ? '学生已重新加入，密码已重置'
         : user.status === 'disabled'
@@ -109,8 +108,7 @@ router.post('/students/:id/reset-password', auth, teacherOnly, (req, res) => {
     "UPDATE users SET password_hash=?,auth_version=auth_version+1 WHERE id=? AND role='student'",
   ).run(credentials.hash, req.params.id)
   res.set('Cache-Control', 'no-store').json({
-    message: '密码已重置',
-    ...(credentials.temporary ? { temporaryPassword: credentials.password } : {}),
+    message: '密码已重置为 123456',
   })
 })
 

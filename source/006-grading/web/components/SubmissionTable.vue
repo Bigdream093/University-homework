@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import SubmissionThumbnail from './SubmissionThumbnail.vue'
 import {
   displayFileName,
@@ -15,8 +15,21 @@ function rowClassName({ row }) {
   return row.is_test_student && row.status === 'submitted' ? 'tester-pending-row' : ''
 }
 function selectable(row) {
-  return row.status === 'submitted' && row.is_test_student !== 1 && row.is_test_student !== true
+  return Boolean(row.id) && row.is_test_student !== 1 && row.is_test_student !== true
 }
+const table = ref(null)
+function rowKey(row) {
+  return row.api_base || 'missing-' + (row.assignment_group_id || row.student_id)
+}
+defineExpose({
+  clear: () => table.value?.clearSelection?.(),
+  selectRows(rows) {
+    const visible = new Map(props.rows.map((r) => [r.id, r]))
+    table.value?.clearSelection?.()
+    for (const row of rows)
+      if (selectable(row)) table.value?.toggleRowSelection(visible.get(row.id) || row, true)
+  },
+})
 function latestFile(row) {
   const files = sourceFilesOf(row)
   return files[files.length - 1]
@@ -24,6 +37,8 @@ function latestFile(row) {
 </script>
 <template>
   <el-table
+    ref="table"
+    :row-key="rowKey"
     :data="rows"
     stripe
     border
@@ -32,21 +47,31 @@ function latestFile(row) {
     :row-class-name="rowClassName"
     @selection-change="emit('selection-change', $event)"
   >
-    <el-table-column type="selection" width="42" fixed="left" :selectable="selectable" />
+    <el-table-column
+      type="selection"
+      reserve-selection
+      width="42"
+      fixed="left"
+      :selectable="selectable"
+    />
     <el-table-column
       prop="username"
       :label="assignment.work_mode === 'group' ? '小组' : '学号'"
       width="110"
       show-overflow-tooltip
     />
-    <el-table-column v-if="assignment.work_mode === 'group'" label="固定成员" min-width="160"
+    <el-table-column
+      v-if="assignment.work_mode === 'group'"
+      label="固定成员"
+      min-width="130"
+      show-overflow-tooltip
       ><template #default="{ row }">{{
         row.members?.map((member) => member.name + '（' + member.username + '）').join('、')
       }}</template></el-table-column
     >
-    <el-table-column label="姓名" width="120" show-overflow-tooltip>
+    <el-table-column label="姓名" width="98" show-overflow-tooltip>
       <template #default="{ row }">
-        {{ row.name }}
+        <span v-if="row.excellent" title="优秀作业" style="color: #b77900">★ </span>{{ row.name }}
         <el-tag v-if="row.is_test_student" size="small" type="warning">测试账号</el-tag>
       </template>
     </el-table-column>
@@ -75,13 +100,17 @@ function latestFile(row) {
         </el-tag>
       </template>
     </el-table-column>
-    <el-table-column v-if="assignment.work_mode === 'group'" label="实际提交人" min-width="120"
+    <el-table-column
+      v-if="assignment.work_mode === 'group'"
+      label="实际提交人"
+      min-width="112"
+      show-overflow-tooltip
       ><template #default="{ row }"
         >{{ row.submitted_by_name || '—' }} {{ row.submitted_by_username || '' }}</template
       ></el-table-column
     >
     <el-table-column prop="submit_count" label="次数" width="60" />
-    <el-table-column prop="submitted_at" label="提交时间" width="165" show-overflow-tooltip>
+    <el-table-column prop="submitted_at" label="提交时间" width="154" show-overflow-tooltip>
       <template #default="{ row }">
         <span :class="{ late: row.is_late && row.status !== 'returned' }"
           >{{ row.submitted_at || '—' }}
@@ -89,7 +118,7 @@ function latestFile(row) {
         >
       </template>
     </el-table-column>
-    <el-table-column label="文件" min-width="220">
+    <el-table-column label="文件" min-width="160">
       <template #default="{ row }">
         <SubmissionThumbnail
           v-if="row.previews?.length"
@@ -124,7 +153,7 @@ function latestFile(row) {
     <el-table-column v-if="countsTowardGrade" label="成绩" width="75">
       <template #default="{ row }">{{ row.absence_graded ? '0' : (row.score ?? '—') }}</template>
     </el-table-column>
-    <el-table-column label="操作" width="125">
+    <el-table-column label="操作" width="114">
       <template #default="{ row }">
         <template v-if="row.id && row.status === 'submitted'">
           <el-button

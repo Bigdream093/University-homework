@@ -1,18 +1,10 @@
-import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { db } from '../../../_app/server/src/database/db.js'
 
-export function studentPassword({ initial = false } = {}) {
-  if (process.env.NODE_ENV !== 'production') return { password: '123456', temporary: 0 }
-  return {
-    password: initial ? '123456' : randomBytes(12).toString('base64url'),
-    temporary: 1,
-  }
-}
+export const studentPassword = '123456'
 
-export function createStudentPassword(options) {
-  const credentials = studentPassword(options)
-  return { ...credentials, hash: bcrypt.hashSync(credentials.password, 10) }
+export function createStudentPassword() {
+  return { hash: bcrypt.hashSync(studentPassword, 10) }
 }
 
 export function isDetachedDisabledStudent(user) {
