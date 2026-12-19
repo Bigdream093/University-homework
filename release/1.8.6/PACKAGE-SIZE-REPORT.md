@@ -15,22 +15,22 @@
 | DEPLOYMENT-VALIDATION.json | 部署验证记录 | 1,620 | 02b90e0244f3ff3ef53daa5aac4532d1e78813201d7697c632eef1a4a387b760 |
 | docker-compose.yml | NAS 容器编排配置 | 1,931 | 8da1b68e206fa67b8dbb9d4f1a411307fca2875b146f024910616c5df7fc5260 |
 | NAS部署说明.txt | NAS 部署与升级步骤 | 597 | 07f82bda9362322a7366e3b01d7bde2e0730fca2dd1ff068f6dd913754994fe3 |
-| nginx-mohen-1.8.5-linux-amd64.tar | Nginx Docker 镜像归档，未压缩 | 29,462,016 | ce4b040e528e6d1312606b22a58bf1d99f2d742b8533d05d42b0ea8c21f5f687 |
+| nginx-1.8.5-linux-amd64.tar | Nginx Docker 镜像归档，未压缩 | 29,462,016 | ce4b040e528e6d1312606b22a58bf1d99f2d742b8533d05d42b0ea8c21f5f687 |
 | nginx.conf | Nginx 静态文件与反向代理配置 | 1,189 | 5fcc35f2839c1e852ffe32d804ca0dddf4ffcaf9c73d2e0fd996e1323602c7e9 |
 | release-manifest.json | 发布文件及目标清单 | 4,606 | e2a2fcfba451847eb9038f4997bbc6147ede84ca672b7d6bf6e666ff61afa22a |
 | SHA256SUMS.txt | 发布文件 SHA-256 校验表 | 2,120 | b5ed773df0d3b76bf912053cb3ccfc8049e97b960251f63eadbd910deb93c192 |
 | university-homework-1.8.5-linux-amd64.tar | 后端 Docker 镜像归档，未压缩 | 103,632,896 | c2cbde1f4c47438354f6dc1a53748b2ec62457c60f40c935c6c78152f0cbd4f9 |
-| desktop/student/win-x64/墨痕学生端-Setup-1.8.5.exe | 学生端 Windows x64 安装程序 | 111,179,610 | b86544e45396eb897007c33aa0669bf9ea6e837a2c8697f27d8fe7a0c3fbe1c5 |
-| desktop/student/win-x64/墨痕学生端-Setup-1.8.5.exe.blockmap | 学生端增量更新块映射 | 117,301 | 059d8c99c2429d3d173fb252d202f4520f954456e3df26ce757c1cdbea51cb0f |
+| desktop/student/win-x64/课程助手学生端-Setup-1.8.5.exe | 学生端 Windows x64 安装程序 | 111,179,610 | b86544e45396eb897007c33aa0669bf9ea6e837a2c8697f27d8fe7a0c3fbe1c5 |
+| desktop/student/win-x64/课程助手学生端-Setup-1.8.5.exe.blockmap | 学生端增量更新块映射 | 117,301 | 059d8c99c2429d3d173fb252d202f4520f954456e3df26ce757c1cdbea51cb0f |
 | desktop/student/win-x64/latest.yml | 学生端自动更新版本、哈希与大小 | 359 | 62799883f45a0580a0857b33b1beb79d15ab0538ee3ccfcbee6cfdd8fa0334cd |
-| desktop/teacher/win-x64/墨痕教师端-Setup-1.8.5.exe | 教师端 Windows x64 安装程序 | 111,177,833 | 80e3e9f9a1371b4f990da2ec41b90cb8e6864f2d78473f36096feb55a63c72a3 |
-| desktop/teacher/win-x64/墨痕教师端-Setup-1.8.5.exe.blockmap | 教师端增量更新块映射 | 117,144 | 5ce69021eeba1750ff6e19f2ac72b15bd4c3bcf8eb85d334d80b2a8bae3bf8c4 |
+| desktop/teacher/win-x64/课程助手教师端-Setup-1.8.5.exe | 教师端 Windows x64 安装程序 | 111,177,833 | 80e3e9f9a1371b4f990da2ec41b90cb8e6864f2d78473f36096feb55a63c72a3 |
+| desktop/teacher/win-x64/课程助手教师端-Setup-1.8.5.exe.blockmap | 教师端增量更新块映射 | 117,144 | 5ce69021eeba1750ff6e19f2ac72b15bd4c3bcf8eb85d334d80b2a8bae3bf8c4 |
 | desktop/teacher/win-x64/latest.yml | 教师端自动更新版本、哈希与大小 | 359 | 16a9064e4a22386dd0d1523d88e39ff9a2dba1d84c2b78047f183636c7cc9626 |
-| update/student/win-x64/墨痕学生端-Setup-1.8.5.exe | Nginx 更新地址上的学生端安装程序副本 | 111,179,610 | b86544e45396eb897007c33aa0669bf9ea6e837a2c8697f27d8fe7a0c3fbe1c5 |
-| update/student/win-x64/墨痕学生端-Setup-1.8.5.exe.blockmap | 学生端更新地址上的 blockmap 副本 | 117,301 | 059d8c99c2429d3d173fb252d202f4520f954456e3df26ce757c1cdbea51cb0f |
+| update/student/win-x64/课程助手学生端-Setup-1.8.5.exe | Nginx 更新地址上的学生端安装程序副本 | 111,179,610 | b86544e45396eb897007c33aa0669bf9ea6e837a2c8697f27d8fe7a0c3fbe1c5 |
+| update/student/win-x64/课程助手学生端-Setup-1.8.5.exe.blockmap | 学生端更新地址上的 blockmap 副本 | 117,301 | 059d8c99c2429d3d173fb252d202f4520f954456e3df26ce757c1cdbea51cb0f |
 | update/student/win-x64/latest.yml | Nginx 更新地址上的学生端清单副本 | 359 | 62799883f45a0580a0857b33b1beb79d15ab0538ee3ccfcbee6cfdd8fa0334cd |
-| update/teacher/win-x64/墨痕教师端-Setup-1.8.5.exe | Nginx 更新地址上的教师端安装程序副本 | 111,177,833 | 80e3e9f9a1371b4f990da2ec41b90cb8e6864f2d78473f36096feb55a63c72a3 |
-| update/teacher/win-x64/墨痕教师端-Setup-1.8.5.exe.blockmap | 教师端更新地址上的 blockmap 副本 | 117,144 | 5ce69021eeba1750ff6e19f2ac72b15bd4c3bcf8eb85d334d80b2a8bae3bf8c4 |
+| update/teacher/win-x64/课程助手教师端-Setup-1.8.5.exe | Nginx 更新地址上的教师端安装程序副本 | 111,177,833 | 80e3e9f9a1371b4f990da2ec41b90cb8e6864f2d78473f36096feb55a63c72a3 |
+| update/teacher/win-x64/课程助手教师端-Setup-1.8.5.exe.blockmap | 教师端更新地址上的 blockmap 副本 | 117,144 | 5ce69021eeba1750ff6e19f2ac72b15bd4c3bcf8eb85d334d80b2a8bae3bf8c4 |
 | update/teacher/win-x64/latest.yml | Nginx 更新地址上的教师端清单副本 | 359 | 16a9064e4a22386dd0d1523d88e39ff9a2dba1d84c2b78047f183636c7cc9626 |
 
 六组桌面文件在 desktop 与 update 路径各存一份，SHA-256 完全相同，重复副本占 222,592,606 字节。保留两条路径：desktop 用于直接分发，update 由 Nginx 按固定 URL 提供；移除会改变现有下载路径。1.8.6 也保留这六组镜像路径，并验证逐字节一致。
@@ -164,7 +164,7 @@ gzip -9 对已压缩 Setup.exe 的实测只节省学生端 1,662 字节、教师
 
 ## 审计口径与验证状态
 
-发布目录内的两个 gzip 文件均为 Docker 镜像归档；从暂存归档实际 docker load 后分别识别为 university-homework:1.8.6 和 nginx:mohen-1.8.6。没有普通源码 tar、.tar.gz 重复包、压缩的 EXE 副本、源代码仓库、桌面中间产物或旧版网页资源。
+发布目录内的两个 gzip 文件均为 Docker 镜像归档；从暂存归档实际 docker load 后分别识别为 university-homework:1.8.6 和 nginx:1.8.6。没有普通源码 tar、.tar.gz 重复包、压缩的 EXE 副本、源代码仓库、桌面中间产物或旧版网页资源。
 
 临时构建中更新了服务端兼容范围内的依赖锁定版本，并把 Multer 2.4.0 的上传大小参数改为精确上限。第一次全量测试发现边界用例多放行 1 字节；修正后服务端边界用例及全套测试通过。ExcelJS UUID 依赖仍有 2 项中危告警，未为消除告警强行升级 ExcelJS 主版本。完整工作区审计仍有 11 项告警（1 低、2 中、6 高、2 严重），其中包括完整工作区的直接依赖；桌面端完整构建依赖审计 14 项（9 中、5 高），桌面端生产依赖审计 0 项。完整审计并不等同于生产镜像依赖审计。
 
@@ -218,5 +218,5 @@ Rust 3/3、网页 146/146、发布工具 2/2 及网页静态检查通过。两�
 
 | 文件 | 字节 | SHA-256 |
 |---|---:|---|
-| nginx-mohen-1.8.6-linux-amd64.tar.gz | 4,903,473 | b810547f417cc5d8c7057dd6020f9cfdb4a441c68fe22e0295768a41fbe4297e |
+| nginx-1.8.6-linux-amd64.tar.gz | 4,903,473 | b810547f417cc5d8c7057dd6020f9cfdb4a441c68fe22e0295768a41fbe4297e |
 | university-homework-1.8.6-linux-amd64.tar.gz | 76,945,022 | 5b4aa52a98e7d6554cb105e6e7998641e66e5eb437eccbf3b392ba50fc537077 |

@@ -9,7 +9,7 @@ import request from 'supertest'
 const restored = process.argv[2] === '--restored'
 const root = restored
   ? path.resolve(process.argv[3])
-  : fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-restore-drill-'))
+  : fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-restore-drill-'))
 const original = restored ? root : path.join(root, 'original')
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -142,7 +142,7 @@ try {
   if (
     !restored &&
     path.dirname(root) === path.resolve(os.tmpdir()) &&
-    path.basename(root).startsWith('mohen-restore-drill-')
+    path.basename(root).startsWith('course-assistant-restore-drill-')
   )
     fs.rmSync(root, { recursive: true, force: true })
 }

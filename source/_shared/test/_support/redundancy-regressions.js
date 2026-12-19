@@ -12,7 +12,7 @@ import request from 'supertest'
 
 import jwt from 'jsonwebtoken'
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-redundancy-'))
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-redundancy-'))
 
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -35,7 +35,7 @@ const { computeScores, previewGradeSettings } =
 after(() => {
   db.close()
   assert.equal(path.dirname(path.resolve(directory)), path.resolve(os.tmpdir()))
-  assert(path.basename(directory).startsWith('mohen-redundancy-'))
+  assert(path.basename(directory).startsWith('course-assistant-redundancy-'))
   fs.rmSync(directory, { recursive: true, force: true })
 })
 

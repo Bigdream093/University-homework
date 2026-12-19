@@ -38,7 +38,7 @@ services:
       retries: 6
 
   nginx:
-    image: nginx:mohen-1.8.6
+    image: nginx:1.8.6
     pull_policy: never
     container_name: university-homework-nginx
     restart: unless-stopped

@@ -8,7 +8,7 @@ import request from 'supertest'
 import { sanitizeRichText } from '../server/shared/base/content.js'
 import { loginForTest } from '../../_app/test/server/helpers/auth.js'
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-editor-'))
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-editor-'))
 process.env.NODE_ENV = 'test'
 process.env.JWT_SECRET = 'isolated-editor-test'
 process.env.DATA_DIR = directory

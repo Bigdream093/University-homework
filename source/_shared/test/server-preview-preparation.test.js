@@ -18,7 +18,7 @@ import sharp from 'sharp'
 
 import request from 'supertest'
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-preview-parity-'))
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-preview-parity-'))
 
 Object.assign(process.env, {
   NODE_ENV: 'test',

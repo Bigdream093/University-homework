@@ -4,7 +4,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import request from 'supertest'
 import { Writable } from 'node:stream'
-const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-large-upload-'))
+const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-large-upload-'))
 process.env.NODE_ENV = 'test'
 process.env.TZ = 'Asia/Shanghai'
 process.env.DATA_DIR = temporaryDirectory
@@ -97,7 +97,7 @@ try {
   const resolvedTemporaryDirectory = path.resolve(temporaryDirectory)
   if (
     path.dirname(resolvedTemporaryDirectory) === path.resolve(os.tmpdir()) &&
-    path.basename(resolvedTemporaryDirectory).startsWith('mohen-large-upload-')
+    path.basename(resolvedTemporaryDirectory).startsWith('course-assistant-large-upload-')
   )
     fs.rmSync(resolvedTemporaryDirectory, { recursive: true, force: true })
 }

@@ -12,7 +12,7 @@ import jwt from 'jsonwebtoken'
 
 import request from 'supertest'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-boundaries-'))
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-boundaries-'))
 
 process.env.NODE_ENV = 'test'
 

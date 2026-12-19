@@ -8,7 +8,7 @@ const sourceDatabasePath = path.resolve(
   process.argv[2] || path.join(config.dataDir, 'homework.sqlite'),
 )
 if (!fs.existsSync(sourceDatabasePath)) throw new Error('指定的原数据库不存在')
-const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-local-migration-copy-'))
+const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-local-migration-copy-'))
 const originalDatabase = new Database(sourceDatabasePath, { readonly: true, fileMustExist: true })
 const tables = [
   'users',
@@ -64,6 +64,6 @@ console.log(
 const resolvedTemporaryDirectory = path.resolve(temporaryDirectory)
 if (
   path.dirname(resolvedTemporaryDirectory) === path.resolve(os.tmpdir()) &&
-  path.basename(resolvedTemporaryDirectory).startsWith('mohen-local-migration-copy-')
+  path.basename(resolvedTemporaryDirectory).startsWith('course-assistant-local-migration-copy-')
 )
   fs.rmSync(resolvedTemporaryDirectory, { recursive: true, force: true })

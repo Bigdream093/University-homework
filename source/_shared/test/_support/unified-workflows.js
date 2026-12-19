@@ -21,7 +21,7 @@ import {
   serializeRequiredAnswers,
 } from '../../server/shared/business/submissions/requiredAnswers.js'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-unified-'))
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-unified-'))
 
 process.env.NODE_ENV = 'test'
 

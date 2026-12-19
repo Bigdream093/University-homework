@@ -6,7 +6,7 @@ import path from 'node:path'
 import { acquireInstanceLease } from '../../server/src/runtime/instanceLease.js'
 
 test('single-instance lease rejects a live owner and permits release or stale recovery', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-instance-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-instance-'))
   try {
     const first = acquireInstanceLease(directory, { heartbeatMs: 60_000 })
     assert.throws(

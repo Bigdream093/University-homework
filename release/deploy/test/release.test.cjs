@@ -21,7 +21,7 @@ test('离线部署模板使用实际镜像标签，两种 Nginx 配置使用同�
 })
 
 test('构建指纹稳定，源码变动可追溯，服务端和桌面版本独立记录', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-build-info-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-build-info-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   fs.mkdirSync(path.join(root, 'source/_app/web/src'), { recursive: true })
   fs.mkdirSync(path.join(root, 'release/deploy/desktop/src-tauri/src'), { recursive: true })
@@ -61,7 +61,7 @@ test('构建指纹稳定，源码变动可追溯，服务端和桌面版本独�
 })
 
 test('发布校验拒绝私有配置、空产物、额外文件和被改动的校验清单', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-release-check-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-release-check-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   fs.mkdirSync(path.join(root, 'source'), { recursive: true })
   fs.mkdirSync(path.join(root, 'release/deploy/desktop'), { recursive: true })

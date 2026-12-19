@@ -1,4 +1,4 @@
-墨痕 1.8.6 NAS 部署说明
+课程助手 1.8.6 NAS 部署说明
 
 适用范围：Linux/amd64 Docker NAS。发布包内有后端镜像和 Nginx 镜像的 gzip Docker 归档。请把整个 1.8.6 发布目录复制到 NAS 的部署目录，保留目录结构。
 
@@ -7,7 +7,7 @@
 在发布目录中导入镜像：
 
   docker load -i university-homework-1.8.6-linux-amd64.tar.gz
-  docker load -i nginx-mohen-1.8.6-linux-amd64.tar.gz
+  docker load -i nginx-1.8.6-linux-amd64.tar.gz
 
 在此目录执行：
 

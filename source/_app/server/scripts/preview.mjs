@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-browser-preview-'))
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-browser-preview-'))
 process.env.NODE_ENV = 'test'
 process.env.TZ = 'Asia/Shanghai'
 process.env.JWT_SECRET = 'temporary-preview-only'
@@ -37,7 +37,7 @@ for (const signal of ['SIGINT', 'SIGTERM'])
         resolvedPreviewDirectory = path.resolve(directory)
       if (
         path.dirname(resolvedPreviewDirectory) === systemTemporaryRoot &&
-        path.basename(resolvedPreviewDirectory).startsWith('mohen-browser-preview-')
+        path.basename(resolvedPreviewDirectory).startsWith('course-assistant-browser-preview-')
       )
         fs.rmSync(resolvedPreviewDirectory, { recursive: true, force: true })
       process.exit(0)

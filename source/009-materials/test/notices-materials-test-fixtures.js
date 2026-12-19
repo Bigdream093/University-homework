@@ -14,7 +14,7 @@ import request from 'supertest'
 
 import { loginForTest } from '../../_app/test/server/helpers/auth.js'
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-content-'))
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-content-'))
 
 process.env.NODE_ENV = 'test'
 

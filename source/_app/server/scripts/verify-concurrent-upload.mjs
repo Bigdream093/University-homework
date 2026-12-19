@@ -17,7 +17,7 @@ if (!Number.isSafeInteger(students) || students < 1 || students > 100)
 if (!Number.isSafeInteger(fileMb) || fileMb < 1 || fileMb > 1024)
   throw new Error('LOAD_FILE_MB must be an integer from 1 to 1024')
 
-const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-concurrent-upload-'))
+const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-concurrent-upload-'))
 process.env.NODE_ENV = 'test'
 process.env.TZ = 'Asia/Shanghai'
 process.env.JWT_SECRET = 'concurrent-upload-test-only'
@@ -279,7 +279,7 @@ try {
     systemTemporaryRoot = path.resolve(os.tmpdir())
   if (
     path.dirname(resolvedTemporaryDirectory) === systemTemporaryRoot &&
-    path.basename(resolvedTemporaryDirectory).startsWith('mohen-concurrent-upload-')
+    path.basename(resolvedTemporaryDirectory).startsWith('course-assistant-concurrent-upload-')
   )
     fs.rmSync(resolvedTemporaryDirectory, { recursive: true, force: true })
 }

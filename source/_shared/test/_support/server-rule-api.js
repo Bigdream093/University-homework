@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import request from 'supertest'
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-server-rules-'))
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-server-rules-'))
 
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -28,7 +28,7 @@ after(() => {
   db.close()
   const resolved = path.resolve(directory)
   assert.equal(path.dirname(resolved), path.resolve(os.tmpdir()))
-  assert(path.basename(resolved).startsWith('mohen-server-rules-'))
+  assert(path.basename(resolved).startsWith('course-assistant-server-rules-'))
   fs.rmSync(resolved, { recursive: true, force: true })
 })
 

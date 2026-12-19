@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-browser-'))
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-browser-'))
 Object.assign(process.env, {
   NODE_ENV: 'test',
   CSP_MODE: 'enforce',

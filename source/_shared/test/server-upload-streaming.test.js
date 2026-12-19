@@ -16,7 +16,7 @@ import express from 'express'
 
 import request from 'supertest'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-streaming-upload-'))
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-streaming-upload-'))
 
 process.env.NODE_ENV = 'test'
 

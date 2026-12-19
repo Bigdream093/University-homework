@@ -22,7 +22,7 @@
     "10GB concurrent upload"
   ],
   "tlsProbe": {
-    "image": "nginx:mohen-1.8.6",
+    "image": "nginx:1.8.6",
     "certificate": "temporary self-signed certificate",
     "configTest": "passed",
     "request": "https://127.0.0.1:<ephemeral-port>/tls-check",

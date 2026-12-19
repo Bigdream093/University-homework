@@ -14,7 +14,7 @@ import jwt from 'jsonwebtoken'
 
 import request from 'supertest'
 
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-upload-protocol-'))
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-upload-protocol-'))
 
 Object.assign(process.env, {
   NODE_ENV: 'test',

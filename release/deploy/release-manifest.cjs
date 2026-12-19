@@ -27,7 +27,7 @@ function artifacts(directory) {
       const key = path.posix.join(relative, name),
         full = path.join(directory, key)
       if (['release-manifest.json', 'SHA256SUMS.txt'].includes(key)) continue
-      if (/^墨痕/u.test(name) || /^(?:desktop|update)\/(?:teacher|student)(?:\/|$)/.test(key))
+      if (/^课程助手/u.test(name) || /^(?:desktop|update)\/(?:teacher|student)(?:\/|$)/.test(key))
         throw new Error(`课程助手交付目录包含已停发产物：${key}`)
       if (
         (/^\.env(?:\.|$)/i.test(name) && name !== '.env.example') ||

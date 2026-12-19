@@ -92,12 +92,12 @@
       "sha256": "76a0778ef308a7e936b8fc20db8442c0c2fe0e9d7ccfefac3ada8c960f0fafd0"
     },
     {
-      "path": "desktop/student/win-x64/墨痕学生端-Setup-1.8.6.exe",
+      "path": "desktop/student/win-x64/课程助手学生端-Setup-1.8.6.exe",
       "bytes": 3690434,
       "sha256": "9e534fc8cbf726e7e6f2006e04bc63bf76466809ec57739417a738065c472b53"
     },
     {
-      "path": "desktop/student/win-x64/墨痕学生端-Setup-1.8.6.exe.sig",
+      "path": "desktop/student/win-x64/课程助手学生端-Setup-1.8.6.exe.sig",
       "bytes": 448,
       "sha256": "6921864b451b1a43cd92f60731a6df74d9d3fec3ce13cbcb44106229c46c610d"
     },
@@ -107,12 +107,12 @@
       "sha256": "575b90a068076ae4c6cf43db1909f160c59bf6d398f0afc022c110f7245788dc"
     },
     {
-      "path": "desktop/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe",
+      "path": "desktop/teacher/win-x64/课程助手教师端-Setup-1.8.6.exe",
       "bytes": 3693237,
       "sha256": "5245d408707dbd1afcd159a782efa1e3d6d510dd0bcf0a7ff8aa47d0044a13e0"
     },
     {
-      "path": "desktop/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe.sig",
+      "path": "desktop/teacher/win-x64/课程助手教师端-Setup-1.8.6.exe.sig",
       "bytes": 448,
       "sha256": "7c37c1df6c70984bb3f31b56709a2f5c6e109603a6cbc4d87737d91ef38aebe8"
     },
@@ -122,7 +122,7 @@
       "sha256": "4dd191206087c1c25c57be8135dfd6cacb7206efc10c10f455198b6d6c06953a"
     },
     {
-      "path": "nginx-mohen-1.8.6-linux-amd64.tar.gz",
+      "path": "nginx-1.8.6-linux-amd64.tar.gz",
       "bytes": 4903473,
       "sha256": "b810547f417cc5d8c7057dd6020f9cfdb4a441c68fe22e0295768a41fbe4297e"
     },
@@ -142,12 +142,12 @@
       "sha256": "76a0778ef308a7e936b8fc20db8442c0c2fe0e9d7ccfefac3ada8c960f0fafd0"
     },
     {
-      "path": "update/student/win-x64/墨痕学生端-Setup-1.8.6.exe",
+      "path": "update/student/win-x64/课程助手学生端-Setup-1.8.6.exe",
       "bytes": 3690434,
       "sha256": "9e534fc8cbf726e7e6f2006e04bc63bf76466809ec57739417a738065c472b53"
     },
     {
-      "path": "update/student/win-x64/墨痕学生端-Setup-1.8.6.exe.sig",
+      "path": "update/student/win-x64/课程助手学生端-Setup-1.8.6.exe.sig",
       "bytes": 448,
       "sha256": "6921864b451b1a43cd92f60731a6df74d9d3fec3ce13cbcb44106229c46c610d"
     },
@@ -157,12 +157,12 @@
       "sha256": "575b90a068076ae4c6cf43db1909f160c59bf6d398f0afc022c110f7245788dc"
     },
     {
-      "path": "update/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe",
+      "path": "update/teacher/win-x64/课程助手教师端-Setup-1.8.6.exe",
       "bytes": 3693237,
       "sha256": "5245d408707dbd1afcd159a782efa1e3d6d510dd0bcf0a7ff8aa47d0044a13e0"
     },
     {
-      "path": "update/teacher/win-x64/墨痕教师端-Setup-1.8.6.exe.sig",
+      "path": "update/teacher/win-x64/课程助手教师端-Setup-1.8.6.exe.sig",
       "bytes": 448,
       "sha256": "7c37c1df6c70984bb3f31b56709a2f5c6e109603a6cbc4d87737d91ef38aebe8"
     },

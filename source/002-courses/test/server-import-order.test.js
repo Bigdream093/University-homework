@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import ExcelJS from 'exceljs'
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-import-order-'))
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-import-order-'))
 process.env.DATA_DIR = dataDir
 
 const { db } = await import('../../_app/server/src/database/db.js')

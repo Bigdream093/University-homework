@@ -6,7 +6,7 @@ import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { BASELINE_SQL } from './student-stats-baseline.mjs'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-stats-benchmark-'))
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-stats-benchmark-'))
 process.env.NODE_ENV = 'test'
 process.env.DATA_DIR = dir
 process.env.UPLOAD_DIR = path.join(dir, 'uploads')

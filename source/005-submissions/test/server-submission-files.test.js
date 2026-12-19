@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import bcrypt from 'bcryptjs'
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-submission-policy-'))
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-submission-policy-'))
 
 process.env.DATA_DIR = dataDir
 

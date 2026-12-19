@@ -23,7 +23,7 @@ if (!['teacher', 'student'].includes(role) || !fs.statSync(executable).isFile())
   )
 
 const runId = randomUUID()
-const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-native-'))
+const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-native-'))
 const configDir = path.join(process.env.APPDATA, 'com.kexu.courseassistant')
 const configFile = path.join(configDir, 'settings.json')
 const originalSettings = fs.existsSync(configFile) ? fs.readFileSync(configFile) : null
@@ -252,7 +252,7 @@ async function main() {
     })
   const task = (id) =>
     invoke('list_downloads').then((views) => views.find((view) => view.requestId === id))
-  const filename = `mohen-native-${runId}.bin`
+  const filename = `course-assistant-native-${runId}.bin`
   const payload = {
     requestId: `native-${randomUUID()}`,
     endpoint: '/api/materials/1/file',
@@ -299,7 +299,7 @@ async function main() {
   const cancelled = {
     ...payload,
     requestId: `native-${randomUUID()}`,
-    fileName: `mohen-native-${runId}-cancel.bin`,
+    fileName: `course-assistant-native-${runId}-cancel.bin`,
   }
   await invoke('start_download', { payload: cancelled })
   await until(

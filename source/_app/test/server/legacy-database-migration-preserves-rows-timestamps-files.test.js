@@ -74,7 +74,7 @@ function courseWorkflow(db) {
 }
 
 test('legacy database migration preserves rows, timestamps and files; second boot is stable', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mohen-migration-')),
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-assistant-migration-')),
     file = path.join(dir, 'homework.sqlite'),
     uploads = path.join(dir, 'uploads')
   fs.mkdirSync(uploads)
